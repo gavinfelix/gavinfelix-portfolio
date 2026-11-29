@@ -1,0 +1,80 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 160
+title: 'LeetCode 0160 - Intersection of Two Linked Lists'
+difficulty: 'easy'
+tags: ['linked-list', 'two-pointers']
+date: '2026-11-29'
+description: '双指针走完各自链表后切换到另一条，对齐总步数后在交点相遇'
+---
+
+## 题目理解
+
+给你两个单链表的头节点 `headA` 和 `headB`。
+
+判断这两个链表是否相交；若相交，返回 **第一个相交节点** 的引用，否则返回 `null`。
+
+相交的含义是：存在某个节点 `c`，使得 `headA` 的遍历经过 `c`，且 `headB` 的遍历也经过 `c`。相交部分之后 **共用同一段尾链**，不会在相交点再分叉。
+
+例如两个链表在值为 `8` 的节点处首遇：
+
+```text
+listA: 4 → 1 → 8 → 4 → 5
+              ↘
+listB:      5 → 6 → 8 → 4 → 5
+```
+
+返回值为 `8` 的那个节点。
+
+与 [LeetCode 141 Linked List Cycle](/posts/leetcode-0141-linked-list-cycle) 不同：本题没有环，只是两条链可能在某处汇合；与 [LeetCode 142 Linked List Cycle II](/posts/leetcode-0142-linked-list-cycle-ii) 的「找入环点」在几何直觉上类似，但这里汇合点是给定前提，无需判环。
+
+## 思路：对齐路径长度的双指针
+
+若两链相交于节点 `c`，从 `headA` 走到 `c` 需要 `a` 步，从 `headB` 走到 `c` 需要 `b` 步，则：
+
+- `headA` 独有段长度为 `a`
+- `headB` 独有段长度为 `b`
+- 共享尾部长度为 `c`
+
+指针若走完 `headA` 整链（长度 `a + c`）再接着走 `headB` 的独有段（长度 `b`），总步数为 `a + c + b`；同理先走 `headB` 再走 `headA` 独有段，总步数也是 `a + b + c`。于是两指针会在 **同一时刻** 到达第一个交点 `c`（若不存在交点，则同时在 `null` 相遇）。
+
+实现：
+
+1. 令 `pA = headA`、`pB = headB`
+2. 同步移动：当前指针为 `null` 时切换到另一条链的头，否则 `next`
+3. 当 `pA === pB` 时停止并返回（可能是交点，也可能同为 `null`）
+
+无需事先计算链表长度；与 [LeetCode 876 Middle of the Linked List](/posts/leetcode-0876-middle-of-the-linked-list) 一样，双指针语义的正确性来自步数对齐，而不是暴力哈希记录节点。
+
+### 代码实现（TypeScript）
+
+```ts
+function getIntersectionNode(
+  headA: ListNode | null,
+  headB: ListNode | null,
+): ListNode | null {
+  let pA: ListNode | null = headA;
+  let pB: ListNode | null = headB;
+
+  while (pA !== pB) {
+    // When one path ends, continue from the other list's head
+    pA = pA === null ? headB : pA.next;
+    pB = pB === null ? headA : pB.next;
+  }
+
+  return pA;
+}
+```
+
+若需要显式统计长度，可先分别求 `lenA`、`lenB`，让较长链的头先前进 `|lenA - lenB|` 步，再两指针同步 `next`，同为 O(m + n) 时间、O(1) 空间，与 [LeetCode 206 Reverse Linked List](/posts/leetcode-0206-reverse-linked-list) 这类一维扫描题一样不依赖额外容器。
+
+## 复杂度分析
+
+两个指针各至多走完两条链各一次，总步数为 O(m + n)。
+
+<ComplexityCard
+  time="O(m + n)"
+  space="O(1)"
+  note="m、n 为两链长度；仅使用两个指针引用，无哈希表"
+/>
