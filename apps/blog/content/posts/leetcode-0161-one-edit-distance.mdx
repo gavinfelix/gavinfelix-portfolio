@@ -1,0 +1,101 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 161
+title: 'LeetCode 0161 - One Edit Distance'
+difficulty: 'medium'
+tags: ['string', 'two-pointers']
+date: '2026-11-30'
+description: '长度差至多 1；等长数不同字符，不等长在长串上允许跳过一次对齐'
+---
+
+## 题目理解
+
+给定两个字符串 `s` 和 `t`，判断它们是否 **恰好相隔一次编辑**。
+
+一次编辑可以是：
+
+- 在 `s` 中 **插入** 一个字符得到 `t`
+- 从 `s` 中 **删除** 一个字符得到 `t`
+- 将 `s` 中 **替换** 一个字符得到 `t`
+
+「恰好一次」意味着不能零次也不能两次及以上。
+
+例如：
+
+```ts
+s = "ab", t = "acb"  // true（在 s 的 'b' 前插入 'c'）
+s = "cab", t = "ad"  // false（需要不止一次编辑）
+s = "1203", t = "1213" // true（把 '0' 替换成 '2'）
+s = "a", t = ""      // false（删除一次后仍不相等，或需两次编辑）
+```
+
+本题与 [LeetCode 125 Valid Palindrome](/posts/leetcode-0125-valid-palindrome) 一样关心**字符级比较**；与 [LeetCode 392 Is Subsequence](/posts/leetcode-0392-is-subsequence) 类似允许「跳过」一侧字符，但这里强制**总共只允许一次**差异（替换、插入或删除）。
+
+## 思路：按长度分类 + 同步扫描
+
+先比较长度 `m = s.length`、`n = t.length`：
+
+- 若 `|m - n| > 1`，不可能用一次编辑对齐，直接 `false`。
+- 若 `m === n`：双指针从左扫到右，统计 `s[i] !== t[i]` 的次数；必须 **恰好为 1**（一次替换）。
+- 若 `|m - n| === 1`：长串为 `longer`，短串为 `shorter`。双指针同步前进；一旦 `longer[i] !== shorter[j]`，视为在长串上 **删除（或等价地在短串插入）一个字符**，允许 `i++` 一次并继续，且全局只允许这一次「跳过」。若之后还有不匹配则 `false`；扫描结束且至多跳过一次则 `true`。
+
+把插入/删除统一成「在长串上多跳过一个字符」即可，无需单独写三种分支。
+
+### 代码实现（TypeScript）
+
+```ts
+function isOneEditDistance(s: string, t: string): boolean {
+  const m = s.length;
+  const n = t.length;
+
+  if (Math.abs(m - n) > 1) return false;
+
+  // Ensure s is the shorter or equal-length string for the skip logic
+  if (m > n) return isOneEditDistance(t, s);
+
+  let i = 0;
+  let j = 0;
+  let usedSkip = false;
+
+  while (i < m && j < n) {
+    if (s[i] !== t[j]) {
+      if (usedSkip) return false;
+
+      if (m === n) {
+        // One replacement: skip both and mark the single edit used
+        i++;
+        j++;
+        usedSkip = true;
+      } else {
+        // One insert/delete: skip one char in the longer string t
+        j++;
+        usedSkip = true;
+      }
+    } else {
+      i++;
+      j++;
+    }
+  }
+
+  // Exactly one trailing char left in the longer string counts as one edit
+  if (j < n || i < m) {
+    if (usedSkip) return false;
+    return true;
+  }
+
+  return usedSkip;
+}
+```
+
+等长时「替换」体现为同时 `i++`、`j++` 并消耗唯一一次编辑机会；不等长时「插入/删除」体现为只 `j++`（因为已保证 `s` 不长于 `t`）。
+
+## 复杂度分析
+
+每个字符最多被两个指针各访问常数次，扫描线性结束。
+
+<ComplexityCard
+  time="O(m + n)"
+  space="O(1)"
+  note="m、n 为两串长度；仅使用下标与常数标记 usedSkip"
+/>
