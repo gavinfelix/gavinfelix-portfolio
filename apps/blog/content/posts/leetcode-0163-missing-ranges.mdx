@@ -1,0 +1,89 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 163
+title: 'LeetCode 0163 - Missing Ranges'
+difficulty: 'easy'
+tags: ['array', 'two-pointers']
+date: '2026-12-01'
+description: '有序数组与 [lower, upper] 之间的空隙：同步扫描并格式化单点或区间'
+---
+
+## 题目理解
+
+给定 **升序且无重复** 的整数数组 `nums`，以及整数 `lower` 与 `upper`。
+
+在闭区间 `[lower, upper]` 内，凡是 **没有出现在 `nums` 中** 的整数，需要被压缩成最短的区间列表；每个区间用字符串表示：单个数为 `"x"`，连续区间为 `"x->y"`。
+
+例如：
+
+```ts
+nums = [0, 1, 3, 50, 75], lower = 0, upper = 99
+// 返回 ["2", "4->49", "51->74", "76->99"]
+
+nums = [-1], lower = -1, upper = -1
+// 返回 []（区间内没有缺失数）
+
+nums = [], lower = 1, upper = 1
+// 返回 ["1"]
+```
+
+与 [LeetCode 57 Insert Interval](/posts/leetcode-0057-insert-interval) 都在处理 **数轴上的区间**，但本题是在已有整数集合之外补「缺口」，而非合并重叠区间。
+
+## 思路：维护上一覆盖点 + 线性扫描
+
+用 `prev` 表示当前已覆盖到的最大整数，初始设为 `lower - 1`（表示在 `lower` 之前还没有任何 `nums` 中的数）。
+
+按顺序遍历 `nums` 中落在 `[lower, upper]` 内的元素 `num`：
+
+1. 若 `num > prev + 1`，则 `[prev + 1, num - 1]` 整段缺失，加入答案。
+2. 令 `prev = num`，继续。
+
+遍历结束后，若 `upper > prev`，则 `[prev + 1, upper]` 仍缺失（常见情况：末尾之后到 `upper` 的尾巴）。
+
+格式化时：起点等于终点只输出一个数，否则输出 `start->end`。
+
+跳过 `num < lower` 的元素，并在 `num > upper` 时提前结束，避免处理区间外的值。
+
+### 代码实现（TypeScript）
+
+```ts
+function findMissingRanges(
+  nums: number[],
+  lower: number,
+  upper: number,
+): string[] {
+  const result: string[] = [];
+  let prev = lower - 1;
+
+  for (const num of nums) {
+    if (num < lower) continue;
+    if (num > upper) break;
+
+    if (num - prev > 1) {
+      result.push(formatRange(prev + 1, num - 1));
+    }
+    prev = num;
+  }
+
+  if (upper > prev) {
+    result.push(formatRange(prev + 1, upper));
+  }
+
+  return result;
+}
+
+function formatRange(start: number, end: number): string {
+  return start === end ? `${start}` : `${start}->${end}`;
+}
+```
+
+## 复杂度分析
+
+每个 `nums` 元素至多被访问一次，答案列表长度与缺口个数成正比。
+
+<ComplexityCard
+  time="O(n)"
+  space="O(1)"
+  note="不计输出答案占用的空间；仅用 prev 与结果数组"
+/>
