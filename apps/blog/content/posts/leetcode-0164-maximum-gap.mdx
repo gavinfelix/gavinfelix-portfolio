@@ -1,0 +1,97 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 164
+title: 'LeetCode 0164 - Maximum Gap'
+difficulty: 'hard'
+tags: ['array', 'bucket-sort', 'sorting']
+date: '2026-12-02'
+description: '桶排序鸽巢原理：最大间隙必出现在相邻非空桶之间，可在线性时间与空间内求解'
+---
+
+## 题目理解
+
+给定无序整数数组 `nums`，若在**排序后**相邻两元素之间取差值，问这些差值中的**最大值**是多少。元素少于两个时返回 `0`。
+
+要求算法在 **O(n)** 时间、**O(n)** 额外空间内完成（因此不能先 `O(n log n)` 排序再扫相邻差）。
+
+例如：
+
+```ts
+nums = [3, 6, 9, 1]
+// 排序后为 [1, 3, 6, 9]，相邻差为 2、3、3，返回 3
+
+nums = [10]
+// 返回 0
+
+nums = [1, 10000000]
+// 排序后差为 9999999
+```
+
+若允许排序，与 [LeetCode 148 Sort List](/posts/leetcode-0148-sort-list) 一样先排序再线性扫即可；本题约束把思路推向**不比较全序**的桶式分桶。
+
+## 思路：桶排序 + 鸽巢原理
+
+设 `n = nums.length`，全局最小、最大为 `minVal`、`maxVal`。若相等则排序后无间隙，直接返回 `0`。
+
+将闭区间 `[minVal, maxVal]` 等宽切成 **`n - 1` 个桶**（桶宽 `bucketSize = ceil((maxVal - minVal) / (n - 1))`）。每个桶内只记录落入其中的数的**最小值**与**最大值**（空桶标记为 `Infinity` / `-Infinity`）。
+
+关键性质（鸽巢原理）：
+
+1. 任意两个在同一非空桶内的数，排序后中间至少还夹着同桶其它数，它们之间的间隙 **不会超过 `bucketSize`**。
+2. 因此全局**最大间隙**一定不会出现在某个桶**内部**，只会出现在：某个非空桶的**最小值**，与**左侧某个非空桶**的**最大值**之间。
+
+按桶下标从左到右遍历，用 `prevMax` 表示「上一个非空桶的最大值」（初始为 `minVal`），对第 `i` 个非空桶更新 `maxGap = max(maxGap, bucketMin[i] - prevMax)`，再把 `prevMax` 设为 `bucketMax[i]`。
+
+分桶与桶内 min/max 各扫一遍数组，遍历桶又是 O(n)，总计线性。
+
+### 代码实现（TypeScript）
+
+```ts
+function maximumGap(nums: number[]): number {
+  const n = nums.length;
+  if (n < 2) return 0;
+
+  let minVal = nums[0];
+  let maxVal = nums[0];
+  for (const x of nums) {
+    minVal = Math.min(minVal, x);
+    maxVal = Math.max(maxVal, x);
+  }
+  if (minVal === maxVal) return 0;
+
+  const bucketCount = n - 1;
+  const bucketSize = Math.ceil((maxVal - minVal) / bucketCount);
+  const bucketMin = new Array<number>(bucketCount).fill(Infinity);
+  const bucketMax = new Array<number>(bucketCount).fill(-Infinity);
+
+  for (const x of nums) {
+    // Map value to bucket index; left endpoint minVal lands in bucket 0
+    const idx = Math.min(
+      bucketCount - 1,
+      Math.floor((x - minVal) / bucketSize),
+    );
+    bucketMin[idx] = Math.min(bucketMin[idx], x);
+    bucketMax[idx] = Math.max(bucketMax[idx], x);
+  }
+
+  let maxGap = 0;
+  let prevMax = minVal;
+  for (let i = 0; i < bucketCount; i++) {
+    if (bucketMin[i] === Infinity) continue; // empty bucket — max gap cannot sit inside it
+
+    maxGap = Math.max(maxGap, bucketMin[i] - prevMax);
+    prevMax = bucketMax[i];
+  }
+
+  return maxGap;
+}
+```
+
+对 `idx` 使用 `Math.min(bucketCount - 1, …)` 是为了在 `maxVal` 落在区间右端点时不会因浮点/取整落在越界下标；分桶思想与 [LeetCode 75 Sort Colors](/posts/leetcode-0075-sort-colors) 的计数桶类似，但本题桶内只关心 min/max 以刻画相邻有序间隙。
+
+<ComplexityCard
+  time="O(n)"
+  space="O(n)"
+  note="n 为数组长度；桶数量为 n-1，三次 O(n) 扫描；若只计非空桶，最坏仍 O(n)"
+/>
