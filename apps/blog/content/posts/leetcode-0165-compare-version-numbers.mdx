@@ -1,0 +1,92 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 165
+title: 'LeetCode 0165 - Compare Version Numbers'
+difficulty: 'medium'
+tags: ['string', 'two-pointers']
+date: '2026-12-03'
+description: '按点号分段，将每段解析为整数比较；较短版本在缺失段上视为 0'
+---
+
+## 题目理解
+
+给定两个 **版本号** 字符串 `version1` 与 `version2`。版本号由 **点号 `.` 分隔** 的若干段组成；每段 **只含数字**（可无前置零，如 `"01"` 与 `"001"` 与 `"1"` 等价）。
+
+比较规则：从左到右逐段比较数值；若某段更大，则该版本号更大；若前面段都相等，**较短** 的版本在缺失段上补 **0** 再比（故 `"1.0"` 与 `"1.0.0"` 相等）。
+
+返回：
+
+- `1`：`version1 > version2`
+- `-1`：`version1 < version2`
+- `0`：二者相等
+
+例如：
+
+```ts
+version1 = "1.0.1", version2 = "1"       // 返回 1
+version1 = "1.0", version2 = "1.0.0"      // 返回 0
+version1 = "0.1", version2 = "1.1"        // 返回 -1
+version1 = "1.01", version2 = "1.001"     // 返回 0（段 01 与 001 均为 1）
+```
+
+与 [LeetCode 161 One Edit Distance](/posts/leetcode-0161-one-edit-distance) 类似需要在字符串上 **同步前进**；本题是按 `.` 切块后比较 **整型段**，而不是字符编辑距离。
+
+## 思路：双指针按段解析
+
+不必先 `split('.')` 再比较（会多占数组）。用下标 `i`、`j` 分别在两个串上移动：
+
+1. 从当前位置读到下一个 `.`（或串尾），得到一段子串，用 `parseInt(..., 10)` 转成整数（自动去掉前导零的数值意义）。
+2. 若 `v1 > v2` 返回 `1`，若 `v1 < v2` 返回 `-1`。
+3. 两段相等则跳过本段与分隔符，继续下一段。
+4. 某一串先读完时，另一串剩余段在步骤 1 中会得到 **空段**，按题意 `parseInt('')` 为 `NaN`——实现上应在读到 `.` 之间 **没有数字** 时把该段视为 `0`（当指针已越过串尾且本段为空时，段值为 0）。
+
+更稳妥的写法：内层循环从 `i`（或 `j`）起累加数字直到遇到 `.` 或结束，得到 `v1`/`v2` 再比较；读完一段后若遇到 `.` 则 `i++`/`j++` 进入下一段。
+
+当两个指针都到达各自串尾且当前段也相等时，返回 `0`。
+
+### 代码实现（TypeScript）
+
+```ts
+function compareVersion(version1: string, version2: string): number {
+  const n = version1.length;
+  const m = version2.length;
+  let i = 0;
+  let j = 0;
+
+  while (i < n || j < m) {
+    // Parse one revision segment from version1 starting at i
+    let v1 = 0;
+    while (i < n && version1[i] !== '.') {
+      v1 = v1 * 10 + (version1.charCodeAt(i) - 48);
+      i++;
+    }
+    if (i < n && version1[i] === '.') i++;
+
+    // Parse the matching segment from version2 starting at j
+    let v2 = 0;
+    while (j < m && version2[j] !== '.') {
+      v2 = v2 * 10 + (version2.charCodeAt(j) - 48);
+      j++;
+    }
+    if (j < m && version2[j] === '.') j++;
+
+    if (v1 > v2) return 1;
+    if (v1 < v2) return -1;
+  }
+
+  return 0;
+}
+```
+
+若某版本在本轮已无字符可读，对应内层 `while` 不执行，段值保持 `0`，对应「缺失段补零」。
+
+## 复杂度分析
+
+两个指针各最多扫过整串一次，段数为 `O(段数)`，总字符访问 `O(n + m)`。
+
+<ComplexityCard
+  time="O(n + m)"
+  space="O(1)"
+  note="n、m 为两版本串长度；仅用下标与段内累加变量"
+/>
