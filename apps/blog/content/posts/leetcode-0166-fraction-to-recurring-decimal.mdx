@@ -1,0 +1,108 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 166
+title: 'LeetCode 0166 - Fraction to Recurring Decimal'
+difficulty: 'medium'
+tags: ['math', 'string', 'hash-table']
+date: '2026-12-04'
+description: '模拟长除法，用哈希表记录余数首次出现位置以检测循环小数'
+---
+
+## 题目理解
+
+给定两个整数 `numerator` 和 `denominator`，将其表示为 **字符串形式** 的有理数。
+
+- 若结果不是有限小数，则循环节用 **圆括号** 标出；若小数部分没有循环节，则不使用括号。
+- 若绝对值大于 `2^31 - 1`，仍按普通分数规则输出（本题约定用字符串表示，不受 32 位整数上界显示限制，但输入在 `int` 范围内）。
+
+特殊情况：
+
+- 分母为 `0` 时题目环境可能未定义；实现中应对 `0` 做保护（通常测试用例不含）。
+- 负号：若两数异号，结果带 `-`；同号则为正（含同为负）。
+
+例如：
+
+```ts
+numerator = 1, denominator = 2    // "0.5"
+numerator = 2, denominator = 1    // "2"
+numerator = 4, denominator = 333  // "0.(012)"
+numerator = 1, denominator = 3      // "0.(3)"
+```
+
+与 [LeetCode 165 Compare Version Numbers](/posts/leetcode-0165-compare-version-numbers) 一样需要 **按段构造字符串**；本题核心是 **长除法** 与 **余数周期**。
+
+## 思路：长除法 + 余数位置映射
+
+1. **符号**：若 `numerator` 与 `denominator` 异号，结果先写 `'-'`；全程用 `Math.abs` 后的非负分子、分母做运算（注意 `Math.abs(-2^31)` 仍可能是负数，应用 `BigInt` 或分支处理；下面实现将分子分母转成 `bigint` 避免溢出）。
+
+2. **整数部分**：`quotient = numerator / denominator`（整除），拼入答案。
+
+3. **余数为 0**：若 `numerator % denominator === 0`，直接返回（如 `"2"`）。
+
+4. **小数部分**：接上 `'.'`，然后重复：
+   - `remainder = (remainder * 10) % denominator`
+   - `digit = remainder * 10 / denominator`（在 bigint 下为 `remainder * 10n / denominator` 的商）
+   - 若 **该余数此前出现过**，则在 **第一次出现该余数的位置** 插入 `'('`，末尾加 `')'`，结束
+   - 否则把当前余数位置记入 `Map<remainder, indexInFractionString>`，追加数字
+
+余数只有至多 `denominator` 种（非负且小于 `|denominator|`），故循环节长度有界；检测到重复余数即得到最短循环表示。
+
+### 代码实现（TypeScript）
+
+```ts
+function fractionToDecimal(numerator: number, denominator: number): string {
+  if (denominator === 0) {
+    return '';
+  }
+
+  let sign = '';
+  let num = BigInt(numerator);
+  let den = BigInt(denominator);
+
+  if (num < 0n !== den < 0n) {
+    sign = '-';
+  }
+  num = num < 0n ? -num : num;
+  den = den < 0n ? -den : den;
+
+  const integerPart = num / den;
+  let remainder = num % den;
+
+  if (remainder === 0n) {
+    return sign + integerPart.toString();
+  }
+
+  let fraction = '';
+  const remainderIndex = new Map<bigint, number>();
+
+  while (remainder !== 0n) {
+    if (remainderIndex.has(remainder)) {
+      const start = remainderIndex.get(remainder)!;
+      fraction =
+        fraction.slice(0, start) + '(' + fraction.slice(start) + ')';
+      break;
+    }
+
+    remainderIndex.set(remainder, fraction.length);
+    remainder *= 10n;
+    const digit = remainder / den;
+    remainder %= den;
+    fraction += digit.toString();
+  }
+
+  return sign + integerPart.toString() + '.' + fraction;
+}
+```
+
+`BigInt` 避免 `Math.abs` 在 `-2147483648` 上的问题，并保证中间乘 `10` 不溢出。若环境不允许 BigInt，也可用 `number` 配合对 `MIN_SAFE_INTEGER` 边界的单独判断。
+
+## 复杂度分析
+
+设分母绝对值为 `d`。小数部分最多产生 `d` 个不同余数，每步做一次除法与常数字符拼接。
+
+<ComplexityCard
+  time="O(d)"
+  space="O(d)"
+  note="d 为 |denominator|；哈希表至多存 d 个余数，答案字符串长度同阶"
+/>
