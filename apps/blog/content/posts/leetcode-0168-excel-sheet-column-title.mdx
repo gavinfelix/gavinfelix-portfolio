@@ -1,0 +1,77 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 168
+title: 'LeetCode 168 - Excel Sheet Column Title'
+difficulty: 'easy'
+tags: ['math', 'string']
+date: '2026-12-05'
+description: '将列号视为 1 起始的 26 进制：每步先减一再取余，自右向左拼接字母'
+---
+
+## 题目理解
+
+给定正整数 `columnNumber`，返回 Excel 表中对应的 **列标题**。
+
+列标题规则与日常进制类似，但字母表为 `A`～`Z`（共 26 个符号），且 **从 1 开始编号**（没有「第 0 列」）：
+
+- `1` → `"A"`
+- `26` → `"Z"`
+- `27` → `"AA"`
+- `28` → `"AB"`
+- `52` → `"AZ"`
+- `701` → `"ZY"`
+
+例如：
+
+```ts
+columnNumber = 1   // "A"
+columnNumber = 28  // "AB"
+columnNumber = 701 // "ZY"
+```
+
+题目保证 `1 <= columnNumber <= 2^31 - 1`。
+
+与 [LeetCode 166 Fraction to Recurring Decimal](/posts/leetcode-0166-fraction-to-recurring-decimal) 一样要把数字 **逐段映射成字符串**；本题没有小数，而是 **1-indexed 的 26 进制**。
+
+## 思路：1 起始的 26 进制
+
+若直接按十进制转 26 进制（余数 0～25 对应 A～Z），会得到 `26 → "BA"` 这类错误结果，因为 Excel 没有「0 列」。
+
+正确做法：在每次取当前最低位之前 **先将 `n` 减 1**，把 `[1, 26]` 对齐到 `[0, 25]`，再：
+
+1. `rem = (n - 1) % 26`，对应字符 `'A'.charCodeAt(0) + rem`
+2. `n = Math.floor((n - 1) / 26)`
+3. 重复直到 `n === 0`，把字符 **从右向左** 拼进答案（或头插）
+
+直觉：`n % 26 === 0` 时（如 26、52）应输出 `Z` 而不是 `A` 并带进位；先 `n--` 后，26 会变成 25 的余数即 `Z`，且商正确进入下一轮。
+
+### 代码实现（TypeScript）
+
+```ts
+function convertToTitle(columnNumber: number): string {
+  let n = columnNumber;
+  const chars: string[] = [];
+
+  while (n > 0) {
+    n -= 1;
+    const rem = n % 26;
+    chars.push(String.fromCharCode(65 + rem));
+    n = Math.floor(n / 26);
+  }
+
+  return chars.reverse().join('');
+}
+```
+
+循环次数等于结果字符串长度，最多 `log₂₆(columnNumber) + 1` 次；`65` 是 `'A'` 的 ASCII 码。也可用 `chars.unshift(...)` 省去最后的 `reverse`，但 `push` + `reverse` 写法更直观。
+
+## 复杂度分析
+
+设答案长度为 `L`（`L = O(log₂₆ n)`）。每轮常数时间的取余、除法与字符写入。
+
+<ComplexityCard
+  time="O(L)"
+  space="O(L)"
+  note="L 为输出列标题长度；除答案外仅 O(1) 辅助变量"
+/>
