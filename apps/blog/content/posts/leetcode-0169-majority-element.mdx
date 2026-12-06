@@ -1,0 +1,74 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 169
+title: 'LeetCode 169 - Majority Element'
+difficulty: 'easy'
+tags: ['array', 'hash-table', 'divide-and-conquer', 'sorting', 'counting']
+date: '2026-12-06'
+description: 'Boyer-Moore 投票：维护候选与票数，相同则加一、不同则减一，票数为负时换候选'
+---
+
+## 题目理解
+
+给定长度为 `n` 的整数数组 `nums`，返回其中的 **多数元素**。
+
+多数元素定义为在数组中出现次数 **严格多于** `⌊n / 2⌋` 的元素。
+
+题目保证数组中 **一定存在** 多数元素。
+
+例如：
+
+```ts
+nums = [3, 2, 3]           // 返回 3
+nums = [2, 2, 1, 1, 1, 2, 2] // 返回 2
+```
+
+与 [LeetCode 136 Single Number](/posts/leetcode-0136-single-number) 类似，都希望在 O(n) 时间内扫描一遍数组；本题允许任意次出现，但保证有一个元素的出现次数超过一半。
+
+## 思路：Boyer-Moore 投票
+
+哈希表统计频次是 O(n) 时间、O(n) 空间，满足时间要求但不算最优辅助空间。
+
+**Boyer-Moore 投票算法** 在 O(1) 额外空间内完成：
+
+1. 维护候选值 `candidate` 和票数 `count`（初始可为任意第一项、`count = 0`）
+2. 遍历每个 `num`：
+   - 若 `count === 0`，把 `candidate` 设为当前 `num`
+   - 若 `num === candidate`，`count++`；否则 `count--`
+3. 遍历结束后，`candidate` 即为多数元素（在「多数元素一定存在」的前提下无需再验证）
+
+直觉：多数元素的出现次数比其他所有元素加起来还多。把不同的数字「两两抵消」，最后剩下的候选就是多数元素。
+
+例如 `[2, 2, 1, 1, 1, 2, 2]`：多次抵消后，票数和候选会收敛到 `2`。
+
+### 代码实现（TypeScript）
+
+```ts
+function majorityElement(nums: number[]): number {
+  let candidate = nums[0];
+  let count = 0;
+
+  for (const num of nums) {
+    if (count === 0) {
+      candidate = num;
+    }
+
+    if (num === candidate) {
+      count += 1;
+    } else {
+      count -= 1;
+    }
+  }
+
+  return candidate;
+}
+```
+
+若题目不保证多数元素一定存在，需要在投票后再扫一遍确认 `candidate` 的出现次数是否超过 `⌊n / 2⌋`。
+
+<ComplexityCard
+  time="O(n)"
+  space="O(1)"
+  note="单次扫描；仅用候选与票数两个变量"
+/>
