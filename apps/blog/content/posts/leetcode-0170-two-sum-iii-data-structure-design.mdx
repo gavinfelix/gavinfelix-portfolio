@@ -1,0 +1,87 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 170
+title: 'LeetCode 170 - Two Sum III - Data Structure Design'
+difficulty: 'easy'
+tags: ['array', 'hash-table', 'design', 'two-pointers']
+date: '2026-12-07'
+description: '哈希表记录各数字出现次数，find 时 O(n) 检查补数是否存在并处理同一数用两次'
+---
+
+## 题目理解
+
+设计一个数据结构，支持 **动态加入整数**，并随时查询是否存在 **两数之和等于给定值**。
+
+实现 `TwoSum` 类：
+
+- `TwoSum()` 初始化，内部为空
+- `add(number: number): void` 向结构中加入一个整数（可重复加入）
+- `find(value: number): boolean` 若存在 **两个** 已加入的数（可以是同一个数加两次）其和为 `value`，返回 `true`，否则返回 `false`
+
+例如：
+
+```ts
+const twoSum = new TwoSum();
+twoSum.add(1);
+twoSum.add(3);
+twoSum.add(5);
+twoSum.find(4);  // true，1 + 3
+twoSum.find(7);  // false
+```
+
+与 [LeetCode 1 Two Sum](/posts/leetcode-0001-two-sum) 不同的是：本题是 **在线** 加入数据、多次查询，且只判断是否存在一对，不需要返回下标。与 [LeetCode 167 Two Sum II](/posts/leetcode-0167-two-sum-ii-input-array-is-sorted) 相比，数组无序且会不断增长，更适合用哈希表而不是双指针。
+
+## 思路：频次哈希表
+
+`add` 时把每个数字的出现次数记进 `Map<number, number>`，`add` 均摊 O(1)。
+
+`find(value)` 时遍历当前出现过的每个键 `num`（去重枚举即可）：
+
+- 补数为 `need = value - num`
+- 若 `need === num`，需要该数字至少出现 **2 次**
+- 若 `need !== num`，只要 `map` 中存在 `need` 即可配对
+
+任一组合满足则返回 `true`；扫完返回 `false`。
+
+也可在 `find` 里只扫一遍 `map` 的键，避免对重复值重复判断；整体 `find` 为 O(k)，`k` 为不同数字个数。
+
+### 代码实现（TypeScript）
+
+```ts
+class TwoSum {
+  private counts = new Map<number, number>();
+
+  add(number: number): void {
+    this.counts.set(number, (this.counts.get(number) ?? 0) + 1);
+  }
+
+  find(value: number): boolean {
+    for (const [num, cnt] of this.counts) {
+      const need = value - num;
+
+      if (need === num) {
+        // Need two copies of the same value
+        if (cnt >= 2) {
+          return true;
+        }
+        continue;
+      }
+
+      if (this.counts.has(need)) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+}
+```
+
+若调用方保证 `find` 前至少有两个数，可省略边界处理；`need === num` 时不能只用 `counts.has(num)` 一次计数，必须要求 `cnt >= 2`。
+
+<ComplexityCard
+  time="add O(1) 均摊，find O(k)"
+  space="O(k)"
+  note="k 为结构中不同整数的个数；哈希表存储各数字频次"
+/>
