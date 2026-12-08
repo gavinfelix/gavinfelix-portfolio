@@ -1,0 +1,86 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 156
+title: 'LeetCode 0156 - Binary Tree Upside Down'
+difficulty: 'medium'
+tags: ['tree', 'depth-first-search', 'binary-tree']
+date: '2026-12-08'
+description: '沿左链递归到底，再把当前结点接到原左孩子的 left/right 上，完成颠倒'
+---
+
+## 题目理解
+
+给定一棵二叉树的根 `root`。题目保证：**所有右孩子要么是叶子，要么没有孩子**（右孩子若存在，则不再带子树）。
+
+要把这棵树「颠倒」过来：原来的左孩子变成新结构的根方向，父节点下沉为右子树的一部分，原来的右孩子挂到新的左子树一侧。返回颠倒后的新根。
+
+例如：
+
+```ts
+//       1                4
+//      / \              / \
+//     2   3      →     5   2
+//    /     \              / \
+//   4       5            3   1
+
+root = [1, 2, 3, 4, null, null, 5]
+// 颠倒后根为 4，先序为 [4, 5, 2, 3, 1]
+```
+
+树形更像沿 `left` 逐层下降、沿 `right` 伸出一枝的结构；颠倒后沿原左链的路径变成新的主轴，原父节点依次接到上一层「新左孩子」的 `right` 上。
+
+与 [LeetCode 0114 Flatten Binary Tree to Linked List](/posts/leetcode-0114-flatten-binary-tree-to-linked-list) 一样需要**改写指针**而非只遍历；与 [LeetCode 0104 Maximum Depth of Binary Tree](/posts/leetcode-0104-maximum-depth-of-binary-tree) 相比，递归返回值是新根而不仅是数值。
+
+## 思路：先递归左链，再就地重连
+
+对结点 `root`，若 `root.left` 不存在，则无法再往「原左方向」颠倒，直接返回 `root`。
+
+否则：
+
+1. 对 `root.left` 递归，得到**整棵子树颠倒后**的新根 `newRoot`（位于原最左下附近）。
+2. 在**尚未断开**的局部结构上改指针（以 `root.left` 为轴）：
+   - 原 `root.right` 挂到 `root.left.left`（成为新结构中 `root.left` 的左孩子）
+   - 原 `root` 挂到 `root.left.right`（成为其右孩子）
+3. 断开 `root` 原有的左右孩子，避免重复引用；向上层返回 `newRoot`，而不是 `root`。
+
+直觉：沿左孩子一路递归到底，在回溯时把每一层父节点「翻」到其左孩子的右侧，右子树则翻到左孩子的左侧。
+
+### 代码实现（TypeScript）
+
+```ts
+class TreeNode {
+  val: number;
+  left: TreeNode | null;
+  right: TreeNode | null;
+  constructor(val?: number, left?: TreeNode | null, right?: TreeNode | null) {
+    this.val = val ?? 0;
+    this.left = left ?? null;
+    this.right = right ?? null;
+  }
+}
+
+function upsideDownBinaryTree(root: TreeNode | null): TreeNode | null {
+  if (!root || !root.left) {
+    return root;
+  }
+
+  const newRoot = upsideDownBinaryTree(root.left);
+
+  // Attach current node under what was the left child
+  root.left.right = root;
+  root.left.left = root.right;
+  root.left = null;
+  root.right = null;
+
+  return newRoot;
+}
+```
+
+空树或单节点时直接返回 `root`。题面约束保证 `root.right` 在重连时要么是叶子要么为空，不会出现「右子树还有复杂结构」的分支。
+
+## 复杂度分析
+
+每个结点访问常数次，指针改写次数与结点数同阶。递归深度等于树高，题中结构沿左链深度为 O(n)。
+
+<ComplexityCard time="O(n)" space="O(h)" note="n 为结点数；递归栈深度为树高 h，本题左链最坏 O(n)" />
