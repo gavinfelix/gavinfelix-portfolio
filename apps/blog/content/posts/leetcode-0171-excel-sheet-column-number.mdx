@@ -1,0 +1,63 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 171
+title: 'LeetCode 171 - Excel Sheet Column Number'
+difficulty: 'easy'
+tags: ['math', 'string']
+date: '2026-12-09'
+description: '从左到右Horner 法累乘 26 并加上当前字母位值，将 1 起始的列标题还原为列号'
+---
+
+## 题目理解
+
+给定 Excel **列标题** 字符串 `columnTitle`（仅由大写字母 `A`～`Z` 组成），返回对应的 **列号**。
+
+编号规则与 [LeetCode 168 Excel Sheet Column Title](/posts/leetcode-0168-excel-sheet-column-title) 互逆：字母表 26 个符号，**从 1 开始**（`A` 表示 1，不是 0）。
+
+例如：
+
+```ts
+columnTitle = "A"   // 1
+columnTitle = "AB"  // 28
+columnTitle = "ZY"  // 701
+```
+
+题目保证 `1 <= columnTitle.length <= 7`，且输入是合法列标题。
+
+## 思路：从左到右的 26 进制 Horner 法
+
+把列标题看成 **1-indexed** 的 26 进制数：高位在左，每一位 `ch` 的数值为 `ch` 在字母表中的序号（`A` → 1，…，`Z` → 26）。
+
+从左扫到右维护当前值 `n`：
+
+1. 先 `n *= 26`（左移一位）
+2. 再加上当前字符位值：`n += ch.charCodeAt(0) - 64`（`'A'` 的 ASCII 为 65）
+
+例如 `"AB"`：`n = 0` → 读 `A` 得 `1` → 读 `B` 得 `1 * 26 + 2 = 28`。
+
+与 168 题「每次 `n--` 再取余」相反，本题是正向 Horner 累乘，无需减一。
+
+### 代码实现（TypeScript）
+
+```ts
+function titleToNumber(columnTitle: string): number {
+  let n = 0;
+
+  for (let i = 0; i < columnTitle.length; i++) {
+    // Map 'A'..'Z' to 1..26
+    const digit = columnTitle.charCodeAt(i) - 64;
+    n = n * 26 + digit;
+  }
+
+  return n;
+}
+```
+
+`charCodeAt(i) - 64` 等价于 `ch.charCodeAt(0) - 'A'.charCodeAt(0) + 1`；题目保证全大写，无需额外规范化。
+
+<ComplexityCard
+  time="O(L)"
+  space="O(1)"
+  note="L 为 columnTitle 长度；除返回值外仅用常数个变量"
+/>
