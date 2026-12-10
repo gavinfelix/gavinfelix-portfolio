@@ -1,0 +1,62 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 172
+title: 'LeetCode 172 - Factorial Trailing Zeroes'
+difficulty: 'medium'
+tags: ['math']
+date: '2026-12-10'
+description: '尾随零的个数等于 n! 中因子 10 的个数，即 5 的个数（2 总是更充裕）'
+---
+
+## 题目理解
+
+给定非负整数 `n`，计算 `n!`（`n` 的阶乘）**十进制表示末尾 0 的个数**。
+
+例如：
+
+```ts
+n = 3
+// 3! = 6，末尾 0 个 → 返回 0
+
+n = 5
+// 5! = 120，末尾 1 个 0 → 返回 1
+
+n = 0
+// 0! = 1 → 返回 0
+```
+
+`0 <= n <= 10^4`。不能先算出 `n!` 再数零：`n` 较大时阶乘远超普通整数范围。
+
+## 思路：数因子 10 = 2 × 5
+
+末尾的 `0` 来自质因子 **10**，而 `10 = 2 × 5`。在 `1 × 2 × … × n` 的连乘里，因子 **2** 的个数总是不少于因子 **5** 的个数（每两个数就有一个偶数），因此尾随零的个数等于 **5 作为质因子出现的总次数**。
+
+对某个 `k ≥ 1`，`1..n` 中能被 `5^k` 整除的整数有 `⌊n / 5^k⌋` 个；按幂次累加得：
+
+`答案 = ⌊n/5⌋ + ⌊n/25⌋ + ⌊n/125⌋ + …`
+
+直到 `5^k > n` 时该项为 0，循环结束。与 [LeetCode 168 Excel Sheet Column Title](/posts/leetcode-0168-excel-sheet-column-title) 等纯算术题类似，关键是看出**组合计数结构**，而不是暴力模拟。
+
+### 代码实现（TypeScript）
+
+```ts
+function trailingZeroes(n: number): number {
+  let count = 0;
+
+  for (let power = 5; power <= n; power *= 5) {
+    // How many multiples of 5, 25, 125, ... appear in 1..n
+    count += Math.floor(n / power);
+  }
+
+  return count;
+}
+```
+
+`power *= 5` 在 JavaScript 中可能溢出；`n ≤ 10^4` 时最大只用到 `5^4 = 625`，安全。更稳妥的写法是让 `power` 每次乘 5 并在 `power > n` 时 `break`，避免 `Infinity`。
+
+<ComplexityCard
+  time="O(log₅ n)"
+  space="O(1)"
+  note="循环次数约为 log₅ n，只累加若干整除项"
+/>
