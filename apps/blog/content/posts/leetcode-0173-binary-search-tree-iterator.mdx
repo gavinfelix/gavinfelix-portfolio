@@ -2,29 +2,30 @@
 type: 'algorithm'
 platform: 'leetcode'
 problemId: 173
-title: 'LeetCode 173 - Binary Search Tree Iterator'
+title: 'LeetCode 0173 - Binary Search Tree Iterator'
 difficulty: 'medium'
-tags: ['stack', 'tree', 'binary-search-tree', 'design', 'iterator']
-date: '2026-12-11'
-description: '用栈懒加载中序遍历：next 弹出栈顶并沿右子树一路压左链，均摊 O(1)'
+tags: ['tree', 'binary-search-tree', 'stack', 'design', 'iterator']
+date: '2026-12-12'
+description: '用栈保存「当前待访问」的中序路径，next/hasNext 均摊 O(1)，实现 BST 迭代器'
 ---
 
 ## 题目理解
 
-实现二叉搜索树（BST）的迭代器 `BSTIterator`，支持按 **中序遍历** 的顺序依次返回树中的值。
+实现 `BSTIterator` 类，使其能够**按升序**依次访问一棵二叉搜索树（BST）中的每个节点：
 
-- `BSTIterator(root)` 用 BST 的根节点初始化
-- `next()` 返回中序遍历中的 **下一个** 值
-- `hasNext()` 若仍存在下一个值则返回 `true`，否则返回 `false`
+- `BSTIterator(root)`：用 BST 的根节点初始化迭代器
+- `next()`：返回树中**下一个最小**节点（即中序遍历的下一个结点）的**值**
+- `hasNext()`：若仍存在下一个节点，返回 `true`，否则返回 `false`
 
 例如：
 
 ```ts
-//       7
-//      / \
-//     3   15
-//        /  \
-//       9   20
+// BST:     7
+//         / \
+//        3   15
+//           /  \
+//          9   20
+
 const it = new BSTIterator(root);
 it.next();    // 3
 it.next();    // 7
@@ -36,19 +37,19 @@ it.next();    // 20
 it.hasNext(); // false
 ```
 
-要求：`next` 与 `hasNext` 在 **均摊 O(1)** 时间内完成，并使用 **O(h)** 额外空间，`h` 为树高。不能直接一次性把整棵树中序结果存进数组（那会是 O(n) 空间且第一次 `next` 前就要 O(n) 时间）。
+约束：`next` 与 `hasNext` 均需在**平均 O(1)** 时间、**O(h)** 空间内完成（`h` 为树高）。若每次 `next` 都从根做一次中序 DFS，最坏单步 O(n)，不满足要求。
 
-与 [LeetCode 144 Binary Tree Preorder Traversal](/posts/leetcode-0144-binary-tree-preorder-traversal) 的显式栈类似，本题是按 **中序** 顺序「流式」吐出节点。
+BST 的中序遍历结果是严格升序，与 [LeetCode 0098 Validate Binary Search Tree](/posts/leetcode-0098-validate-binary-search-tree) 里「中序应为递增」的性质一致；本题是把整条中序序列**拆成多步**惰性求值。
 
-## 思路：栈 + 左链压栈
+## 思路：栈模拟中序「一路向左」
 
-BST 中序遍历顺序为：左 → 根 → 右。用栈模拟递归版中序：
+显式中序遍历时，对每个节点先一路深入到最左子结点，再访问、再转向右子树。迭代器用**栈**保存这条「尚未弹出」的左链路径即可。
 
-1. **初始化 / 扩展**：从当前节点一路向左，把途中的节点全部压栈（这些就是尚未输出的、链上的祖先）
-2. **`next`**：栈顶即为下一个最小未访问节点；弹出后，以其 **右子树根** 为新起点，再执行步骤 1 压左链
-3. **`hasNext`**：栈非空即还有后继
+1. **初始化 / 延伸左链**：从某节点 `node` 起，沿 `left` 一直入栈，直到没有左孩子（栈顶即为下一个要访问的结点）。
+2. **`next()`**：弹出栈顶 `cur`，将其值记入答案；若 `cur.right` 存在，从 `cur.right` 起再执行步骤 1，把右子树的中序前缀压栈。
+3. **`hasNext()`**：栈非空即仍有下一个元素。
 
-这样每次 `next` 只沿着树边移动常数次（均摊意义下每条边最多被压入、弹出各一次），`hasNext` 为 O(1)。
+`next` 被调用多少次，每个结点最多入栈、出栈各一次，**摊还**时间 O(1)；栈中最多同时保存一条从根到叶的路径，空间 O(h)。
 
 ### 代码实现（TypeScript）
 
@@ -57,11 +58,10 @@ class TreeNode {
   val: number;
   left: TreeNode | null;
   right: TreeNode | null;
-
   constructor(val?: number, left?: TreeNode | null, right?: TreeNode | null) {
-    this.val = val ?? 0;
-    this.left = left ?? null;
-    this.right = right ?? null;
+    this.val = val === undefined ? 0 : val;
+    this.left = left === undefined ? null : left;
+    this.right = right === undefined ? null : right;
   }
 }
 
@@ -72,30 +72,37 @@ class BSTIterator {
     this.pushLeftChain(root);
   }
 
-  next(): number {
-    const node = this.stack.pop()!;
-    // After visiting node, the next in-order value lives in its right subtree
-    this.pushLeftChain(node.right);
-    return node.val;
-  }
-
-  hasNext(): boolean {
-    return this.stack.length > 0;
-  }
-
+  /** Push the left spine from node down into the stack */
   private pushLeftChain(node: TreeNode | null): void {
     while (node !== null) {
       this.stack.push(node);
       node = node.left;
     }
   }
+
+  next(): number {
+    const cur = this.stack.pop()!;
+    const value = cur.val;
+    if (cur.right !== null) {
+      this.pushLeftChain(cur.right);
+    }
+    return value;
+  }
+
+  hasNext(): boolean {
+    return this.stack.length > 0;
+  }
 }
 ```
 
-`pushLeftChain` 等价于递归中序里「先一路走到最左再回溯」的那段循环；弹出栈顶即访问当前子树中的最小节点。
+若题目允许「提前算好中序数组 + 下标指针」，实现更简单但最坏 O(n) 空间；面试中栈版本更能体现对 BST 结构的控制。
+
+## 变体：Morris 遍历
+
+Morris 中序可在 O(1) **额外**空间完成整棵树遍历，但实现与指针改写较复杂，且本题通常仍以栈解法为主；了解即可，与 [LeetCode 0144 Binary Tree Preorder Traversal](/posts/leetcode-0144-binary-tree-preorder-traversal) 等栈式遍历写法同一套路，只是本题为「按需」一步步输出中序。
 
 <ComplexityCard
-  time="next、hasNext 均摊 O(1)"
+  time="O(1) 摊还（next）"
   space="O(h)"
-  note="h 为树高；栈中最多同时保存一条从根到某叶的路径上的节点"
+  note="栈深度至多树高 h；hasNext 为 O(1)"
 />
