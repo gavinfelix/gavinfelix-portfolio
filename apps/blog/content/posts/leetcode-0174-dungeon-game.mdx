@@ -1,0 +1,100 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 174
+title: 'LeetCode 0174 - Dungeon Game'
+difficulty: 'hard'
+tags: ['array', 'dynamic-programming', 'matrix']
+date: '2026-12-13'
+description: '从右下角逆推进入每格所需最少血量，转移式 max(1, min(下方/右方) − 当前格)，与最小路径和同方向相反'
+---
+
+## 题目理解
+
+地下城是一个 `m × n` 的二维数组 `dungeon`。每个格子里的整数表示骑士进入该格后**生命值的变化**（可为负、零或正）。骑士从**左上角**出发，只能**向右**或**向下**移动，直到**右下角**的公主所在格。
+
+规则：
+
+- 骑士的初始生命值**未知**；要求存在某个**正整数**初始血量，使得骑士在任意时刻生命值都**严格大于 0**（进入每一格之后也要满足）。
+- 进入格子 `(i, j)` 后，生命值加上 `dungeon[i][j]`。
+- 问：**最少**需要多少初始生命值，才能保证能解救公主。
+
+例如：
+
+```ts
+dungeon = [
+  [-2, -3, 3],
+  [-5, -10, 1],
+  [10, 30, -5],
+];
+// 一条可行路径：右 → 右 → 下 → 下
+// 最少初始生命值 7
+
+dungeon = [[0]];
+// 返回 1：终点格加 0 后仍须 > 0，故进入时至少 1
+```
+
+约束：`m, n ∈ [1, 200]`，`|dungeon[i][j]| ≤ 10^3`。若从左上角做「最大化终点血量」的正向 DP，很难直接反推最小初始值；与 [LeetCode 0064 Minimum Path Sum](/posts/leetcode-0064-minimum-path-sum) 同向走路径和不同，本题要**保证全程不掉血至死**，适合**从终点倒推**。
+
+## 思路：逆序 DP — 进入格子所需最少血量
+
+设 `dp[i][j]` 表示：站在 `(i, j)` **刚进入该格之前**（尚未加上 `dungeon[i][j]`）时，骑士至少需要多少生命值，才能顺利到达右下角。
+
+从 `(i, j)` 走一步只能到 `(i + 1, j)` 或 `(i, j + 1)`。设下一站为 `(ni, nj)`，进入下一站前至少需要 `dp[ni][nj]`。在本格加上 `dungeon[i][j]` 后，血量必须仍不少于 `dp[ni][nj]`：
+
+```text
+进入 (i,j) 时的血量 H 满足：H + dungeon[i][j] ≥ dp[ni][nj]
+⇒ H ≥ dp[ni][nj] − dungeon[i][j]
+```
+
+同时要满足「任意时刻 > 0」，进入当前格时至少为 1：
+
+```ts
+dp[i][j] = max(1, min(dp[i + 1][j], dp[i][j + 1]) - dungeon[i][j])
+```
+
+**边界**：右下角 `(m - 1, n - 1)` 没有下一站，只需在离开该格（加上房间值后）仍存活，即 `H + dungeon[m-1][n-1] ≥ 1`：
+
+```ts
+dp[m - 1][n - 1] = max(1, 1 - dungeon[m - 1][n - 1])
+```
+
+从下标 `(m - 1, n - 1)` 往 `(0, 0)` 填表，答案为 `dp[0][0]`。越界邻居视为 `+∞`，`min` 时只取存在的右、下两格（实现时用滚动数组或从后往前循环即可）。
+
+### 代码实现（TypeScript）
+
+```ts
+function calculateMinimumHP(dungeon: number[][]): number {
+  const m = dungeon.length;
+  const n = dungeon[0].length;
+
+  // dp[j] = min health needed before entering column j in the current row
+  const dp = new Array<number>(n + 1).fill(Number.POSITIVE_INFINITY);
+  dp[n - 1] = Math.max(1, 1 - dungeon[m - 1][n - 1]);
+
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      if (i === m - 1 && j === n - 1) continue;
+
+      const needFromBelow = dp[j];
+      const needFromRight = dp[j + 1];
+      const needAtNext = Math.min(needFromBelow, needFromRight);
+      dp[j] = Math.max(1, needAtNext - dungeon[i][j]);
+    }
+  }
+
+  return dp[0];
+}
+```
+
+第一版常写在 `dp` 为 `(m + 1) × (n + 1)` 的二维表，最后一行、一列填 `∞`，仅 `dp[m][n - 1]` 或等价的终点初始化；上式在单行上从右向左扫，空间更省。正向「当前最大血量」DP 无法直接回答「最小初始值」，因为负格会拉低历史血量，必须记下界约束，逆推更清晰。
+
+## 复杂度分析
+
+每个格子常数时间转移，共 `m × n` 个格子；一维滚动数组长度为 `n + 1`。
+
+<ComplexityCard
+  time="O(m × n)"
+  space="O(n)"
+  note="单行滚动 dp；二维表版本为 O(m × n) 空间"
+/>
