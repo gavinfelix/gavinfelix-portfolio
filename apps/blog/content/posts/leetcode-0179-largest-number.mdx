@@ -1,0 +1,72 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 179
+title: 'LeetCode 0179 - Largest Number'
+difficulty: 'medium'
+tags: ['array', 'string', 'greedy', 'sorting']
+date: '2026-12-14'
+description: '用 a+b 与 b+a 的字符串字典序做自定义排序，全为 0 时输出 "0"'
+---
+
+## 题目理解
+
+给定一组**非负整数** `nums`，将它们**拼接**成一个数，使得结果**尽可能大**。
+
+返回值是**字符串**（结果可能超过 32 位整数范围）。注意：前导零只有在拼接结果恰为 `0` 时才合法。
+
+例如：
+
+```ts
+nums = [10, 2];
+// "210"
+
+nums = [3, 30, 34, 5, 9];
+// "9534330"
+
+nums = [0, 0];
+// "0"（不能输出 "00"）
+```
+
+约束：`1 <= nums.length <= 100`，`0 <= nums[i] <= 10^9`。若把整数先转成十进制再合并，会溢出；应按**数位字符串**处理，与 [LeetCode 0151 Reverse Words in a String](/posts/leetcode-0151-reverse-words-in-a-string) 等同属字符串构造题，但核心是**排序规则**而非原地反转。
+
+## 思路：自定义排序 — 比较 `a + b` 与 `b + a`
+
+将每个数转为字符串后，问题变为：给一串字符串排序，使得连接后的字典序最大。
+
+对两个片段 `a`、`b`，若 `a + b` 的字典序**大于** `b + a`，则 `a` 应排在 `b` **前面**。例如 `9` 与 `30`：`"930" > "309"`，故 `9` 在前。
+
+排序后 `nums.map(String).join('')` 即为候选答案。若排序后以多个 `'0'` 开头（输入全为 0），应返回 `"0"`。
+
+该比较在 JavaScript 中可用 `localeCompare` 或拼接后 `>` 判断；排序为 `O(n log n)`，比较单次 `O(L)`（`L` 为数字字符串长度，本题有界）。
+
+### 代码实现（TypeScript）
+
+```ts
+function largestNumber(nums: number[]): string {
+  const parts = nums.map((n) => String(n));
+
+  parts.sort((a, b) => {
+    // Place the pair with larger concatenation first
+    if (a + b > b + a) return -1;
+    if (a + b < b + a) return 1;
+    return 0;
+  });
+
+  const joined = parts.join('');
+  // All zeros collapse to a single "0"
+  return joined[0] === '0' ? '0' : joined;
+}
+```
+
+朴素做法是枚举全排列，复杂度 `O(n!)`，不可行。贪心直觉「先放大的单个数」会失败，例如 `[3, 30, 34]` 中 `3` 与 `30` 谁前谁后取决于拼接，必须两两比较；上述规则与整组最优排列一致（交换论证：相邻逆序对交换后字符串不会变长）。
+
+## 复杂度分析
+
+对 `n` 个字符串排序，比较长度为 `O(位数)`，每位数最多约 10 位。
+
+<ComplexityCard
+  time="O(n log n · L)"
+  space="O(n · L)"
+  note="L 为数字字符串平均长度；排序外需 O(n) 存储字符串"
+/>
