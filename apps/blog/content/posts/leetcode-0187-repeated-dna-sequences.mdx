@@ -1,0 +1,79 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 187
+title: 'LeetCode 0187 - Repeated DNA Sequences'
+difficulty: 'medium'
+tags: ['string', 'hash-table', 'sliding-window', 'bit-manipulation']
+date: '2026-12-16'
+description: '长度为 10 的固定滑动窗口，用 Set 记录出现过的子串，二次命中则加入答案'
+---
+
+## 题目理解
+
+DNA 序列由字母 `A`、`C`、`G`、`T` 组成。给定字符串 `s`，找出所有在 `s` 中**出现至少两次**的、**长度为 10** 的子串（可以不重叠）。返回顺序任意。
+
+例如：
+
+```ts
+s = 'AAAAACCCCCAAAAACCCCCAAAAA';
+// ['AAAAACCCCC', 'CCCCCAAAAA']
+
+s = 'AAAAAAAAAAAAA';
+// ['AAAAAAAAAA']
+```
+
+约束：`1 <= s.length <= 10^5`，`s[i]` 仅为 `A`、`C`、`G` 或 `T`。子串个数为 `O(n)`，若对每个子串暴力比较会超时；与 [LeetCode 438 Find All Anagrams in a String](/posts/leetcode-0438-find-all-anagrams-in-a-string) 一样窗口长度固定，但此处比较的是**完全相同**的 10 字符片段，而非字母频次。
+
+## 思路：长度 10 滑动窗口 + 哈希集合
+
+枚举每个起点 `i`（`0 <= i <= s.length - 10`），令 `sub = s.slice(i, i + 10)`。
+
+用集合 `seen` 记录已经见过的 10 字符子串；再用集合 `repeated` 记录**至少出现两次**的子串（避免同一模式第三次出现时重复写入答案）。
+
+对每个 `sub`：
+
+- 若 `seen` 中已有 `sub`，把 `sub` 加入 `repeated`
+- 否则把 `sub` 加入 `seen`
+
+最后将 `repeated` 转为数组返回。窗口每次右移一位，共 `n - 9` 次，单次 `slice` 为 `O(10)` 即常数。
+
+可选优化：用 2 bit 编码 `A/C/G/T` 为 0–3，用 rolling hash 或整数位压缩表示 10 个碱基（20 bit），在 `seen` 里存 `number` 而非字符串，减少分配；逻辑与 Set 判重相同。
+
+### 代码实现（TypeScript）
+
+```ts
+function findRepeatedDnaSequences(s: string): string[] {
+  const L = 10;
+  if (s.length < L) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+
+  for (let i = 0; i <= s.length - L; i++) {
+    const sub = s.slice(i, i + L);
+
+    if (seen.has(sub)) {
+      repeated.add(sub);
+    } else {
+      seen.add(sub);
+    }
+  }
+
+  return [...repeated];
+}
+```
+
+将 `repeated` 与 `seen` 合并为一个 `Map<string, number>` 计数也可：计数达到 2 时写入答案且仅写入一次。上式用两个 `Set` 更直观，与 [LeetCode 217 Contains Duplicate](/posts/leetcode-0217-contains-duplicate) 的「见过即重复」模式一致，只是重复对象从单个元素变为固定长度子串。
+
+## 复杂度分析
+
+共有 `n - 9` 个窗口，每个窗口处理 `O(1)`（子串长度固定为 10）。
+
+<ComplexityCard
+  time="O(n)"
+  space="O(n)"
+  note="最坏情况下不同 10 子串接近 O(n) 个存入 Set；位压缩实现仍为 O(n) 空间"
+/>
