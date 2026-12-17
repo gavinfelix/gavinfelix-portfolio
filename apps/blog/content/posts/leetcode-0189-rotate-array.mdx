@@ -1,0 +1,96 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 189
+title: 'LeetCode 0189 - Rotate Array'
+difficulty: 'medium'
+tags: ['array', 'math', 'two-pointers']
+date: '2026-12-17'
+description: 'k 对 n 取模后，整体反转再分段反转，原地右旋数组'
+---
+
+## 题目理解
+
+给定整数数组 `nums`，将数组中的元素**向右**旋转 `k` 个位置，其中 `k` 为非负整数。
+
+例如：
+
+```ts
+nums = [1, 2, 3, 4, 5, 6, 7], k = 3
+// [5, 6, 7, 1, 2, 3, 4]
+
+nums = [-1, -100, 3, 99], k = 2
+// [3, 99, -1, -100]
+```
+
+要求：
+
+- **原地**修改 `nums`，使用 `O(1)` 额外空间
+- `1 <= nums.length <= 10^5`
+- `-2^31 <= nums[i] <= 2^31 - 1`
+- `0 <= k <= 10^5`
+
+若用长度为 `n` 的辅助数组拷贝再写回，空间为 `O(n)`；若每次右移一位重复 `k` 次，时间为 `O(nk)`。与 [LeetCode 283 Move Zeroes](/posts/leetcode-0283-move-zeroes) 一样需要原地改写数组，但本题是**循环移位**而非聚拢非零元。
+
+## 思路：三次反转
+
+右旋 `k` 步等价于：尾部 `k` 个元素移到前面。令 `n = nums.length`，先做 `k = k % n`（`k` 大于 `n` 时与 `k % n` 步相同）。
+
+观察旋转后的形态：
+
+```ts
+// 原: [1, 2, 3, 4, 5, 6, 7], k = 3
+// 果: [5, 6, 7, 1, 2, 3, 4]
+//      ^^^^^^^  ^^^^^^^^^^^
+//      后 k 个    前 n-k 个
+```
+
+对任意区间做**反转**可以把顺序颠倒。三步即可拼出目标排列：
+
+1. 反转整个数组：`[7, 6, 5, 4, 3, 2, 1]`
+2. 反转前 `k` 个：`[5, 6, 7, 4, 3, 2, 1]`
+3. 反转后 `n - k` 个：`[5, 6, 7, 1, 2, 3, 4]`
+
+`k === 0` 或 `n === 0` 时无需操作。区间反转用双指针 `left`/`right` 原地交换即可。
+
+### 代码实现（TypeScript）
+
+```ts
+function rotate(nums: number[], k: number): void {
+  const n = nums.length;
+  if (n === 0) {
+    return;
+  }
+
+  k %= n;
+  if (k === 0) {
+    return;
+  }
+
+  reverse(nums, 0, n - 1);
+  reverse(nums, 0, k - 1);
+  reverse(nums, k, n - 1);
+}
+
+function reverse(nums: number[], left: number, right: number): void {
+  while (left < right) {
+    const tmp = nums[left];
+    nums[left] = nums[right];
+    nums[right] = tmp;
+    left++;
+    right--;
+  }
+}
+```
+
+`k` 对 `n` 取模避免无效反转整圈；三次反转各扫一遍数组，总时间 `O(n)`，只用到常数个变量，满足 `O(1)` 额外空间。
+
+## 复杂度分析
+
+每次反转遍历对应区间，三段加起来每个下标最多被交换常数次。
+
+<ComplexityCard
+  time="O(n)"
+  space="O(1)"
+  note="三次区间反转，无辅助数组"
+/>
