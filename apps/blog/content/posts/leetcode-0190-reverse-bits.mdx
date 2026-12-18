@@ -1,0 +1,73 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 190
+title: 'LeetCode 0190 - Reverse Bits'
+difficulty: 'easy'
+tags: ['bit-manipulation']
+date: '2026-12-18'
+description: '逐位取出最低位拼到结果左侧，固定 32 次循环完成整型位反转'
+---
+
+## 题目理解
+
+给定一个 **32 位无符号整数** `n`，将其二进制表示 **按位反转** 后返回结果。
+
+例如：
+
+```ts
+// 输入二进制 00000000000000000000000000001011
+n = 11;
+// 输出二进制 00000000000000000000000011010000
+// 返回 43261596
+
+n = 0; // 返回 0
+```
+
+注意：
+
+- 输入在 JS/TS 里是带符号的 `number`，但语义上按 32 位无符号处理
+- 反转包含前导零；与 [LeetCode 136 Single Number](/posts/leetcode-0136-single-number) 一样主要用到位运算，而不是数组或哈希结构
+
+与 [LeetCode 137 Single Number II](/posts/leetcode-0137-single-number-ii) 的多位状态机不同，本题是 **固定宽度 32 位** 的逐位构造。
+
+## 思路：从低位到高位拼结果
+
+设原数为 `n`，结果 `ans` 初值为 `0`。重复 32 次：
+
+1. `ans` 左移一位，腾出新的最低位
+2. 把 `n` 的最低位（`n & 1`）接到 `ans`
+3. `n` 无符号右移一位（`>>>`），处理下一位
+
+循环结束后 `ans` 即为反转后的 32 位值。在 TS 里可用 `return ans >>> 0` 把结果当作无符号 32 位整数返回。
+
+也可以用「双指针」从两端同时交换第 `i` 位与第 `31 - i` 位，但实现略繁琐；单次从左到右拼接更直观。
+
+### 代码实现（TypeScript）
+
+```ts
+function reverseBits(n: number): number {
+  let ans = 0;
+
+  for (let i = 0; i < 32; i++) {
+    ans <<= 1;
+    ans |= n & 1;
+    // Unsigned shift drops the bit we already consumed
+    n >>>= 1;
+  }
+
+  return ans >>> 0;
+}
+```
+
+`>>>` 保证高位按无符号规则补零，避免带符号右移 `>>` 在负数形态下的语义干扰调试。
+
+## 复杂度分析
+
+固定 32 次迭代，与 `n` 的数值大小无关。
+
+<ComplexityCard
+  time="O(1)"
+  space="O(1)"
+  note="32 位字长为常数；仅使用 ans 与循环变量"
+/>
