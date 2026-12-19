@@ -1,0 +1,77 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 191
+title: 'LeetCode 0191 - Number of 1 Bits'
+difficulty: 'easy'
+tags: ['bit-manipulation']
+date: '2026-12-19'
+description: 'Brian Kernighan 法：反复 n &= n - 1 清除最低置 1 位，统计清除次数即为 1 的个数'
+---
+
+## 题目理解
+
+给定一个正整数 `n`，返回其二进制表示中 **值为 1 的位数**（也称为 [汉明重量](https://en.wikipedia.org/wiki/Hamming_weight)）。
+
+例如：
+
+```ts
+n = 11; // 二进制 1011，返回 3
+
+n = 128; // 二进制 10000000，返回 1
+
+n = 2147483645; // 返回 30
+```
+
+本题与 [LeetCode 190 Reverse Bits](/posts/leetcode-0190-reverse-bits) 一样在 **固定整型位** 上做运算；与 [LeetCode 136 Single Number](/posts/leetcode-0136-single-number) 同属位运算专题，但这里只统计 1 的个数，不需要异或性质。
+
+## 思路：Brian Kernighan 清除最低置 1 位
+
+朴素做法：从低到高检查每一位（例如循环 32 次，`n & 1` 再 `n >>>= 1`），时间仍是 O(1) 字长，但迭代次数固定为 32。
+
+**Brian Kernighan** 技巧利用：`n & (n - 1)` 会把 `n` 中 **最右侧的 1** 变成 0，其余位不变。因此对「1 的个数」为 `k` 的 `n`，最多循环 `k` 次即可归零。
+
+每次执行 `n &= n - 1` 并把计数器加一；`n === 0` 时结束。
+
+### 代码实现（TypeScript）
+
+```ts
+function hammingWeight(n: number): number {
+  let count = 0;
+
+  while (n !== 0) {
+    // Drop the lowest set bit; each iteration removes exactly one '1'
+    n &= n - 1;
+    count++;
+  }
+
+  return count;
+}
+```
+
+在 LeetCode 上输入可能是负数（补码形式）；`n &= n - 1` 对 32 位补码同样成立。若需显式按无符号 32 位处理，可在循环前写 `n >>>= 0`，循环内用 `n >>>= 0` 保持无符号语义；对本题常见测例，上述写法即可通过。
+
+等价地，也可以逐位统计（与 [LeetCode 190](/posts/leetcode-0190-reverse-bits) 里「每次取最低位」类似）：
+
+```ts
+function hammingWeightShift(n: number): number {
+  let count = 0;
+
+  for (let i = 0; i < 32; i++) {
+    count += n & 1;
+    n >>>= 1;
+  }
+
+  return count;
+}
+```
+
+## 复杂度分析
+
+设 `k` 为 `n` 中 1 的个数。Brian Kernighan 法则循环 `k` 次，最多 `k ≤ 32`（无符号字长）。
+
+<ComplexityCard
+  time="O(k)"
+  space="O(1)"
+  note="k 为二进制中 1 的个数；最坏 O(32) 为常数。逐位法则固定 O(32)"
+/>
