@@ -1,0 +1,85 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 201
+title: 'LeetCode 0201 - Bitwise AND of Numbers Range'
+difficulty: 'medium'
+tags: ['bit-manipulation']
+date: '2026-12-20'
+description: '区间按位与会抹去低位：反复右移直到左右端点相等，再把公共高位左移回去'
+---
+
+## 题目理解
+
+给定两个整数 `left` 和 `right`，返回区间 `[left, right]` 内 **所有整数** 做按位与（`&`）的结果（包含两端）。
+
+例如：
+
+```ts
+left = 5, right = 7;
+// 5 & 6 & 7  →  101 & 110 & 111  →  100  →  4
+
+left = 0, right = 0; // 返回 0
+
+left = 1, right = 2147483647; // 中间包含偶数，低位会出现 0，结果往往不是全 1
+```
+
+与 [LeetCode 191 Number of 1 Bits](/posts/leetcode-0191-number-of-1-bits) 一样在整型位上操作；与 [LeetCode 190 Reverse Bits](/posts/leetcode-0190-reverse-bits) 不同，本题不是翻转固定位宽，而是看 **一段连续整数** 在哪些二进制位上 **始终为 1**。
+
+## 思路：右移对齐公共前缀
+
+若 `left < right`，则区间内一定同时存在某个为 `0`、某个为 `1` 的同一最低有效位，该位在最终与运算中为 `0`。更一般地，区间 `[left, right]` 越大，结果的高位只保留 `left` 与 `right` 的 **二进制公共前缀**，低位必然被「扫」成 0。
+
+因此可以：
+
+1. 当 `left < right` 时，将 `left` 和 `right` 同时 **无符号右移一位**（`>>>`），并记录右移次数 `shift`。
+2. 当 `left === right` 时，二者已是区间内所有数的公共高位部分。
+3. 将 `left` **左移** `shift` 位，即为答案。
+
+直观理解：不断丢掉尚未对齐的低位，直到两端点重合；重合值就是公共前缀，再移回去。
+
+也可用暴力：`ans = left`，从 `left + 1` 扫到 `right` 做 `ans &= i`，在 LeetCode 上会超时，仅作对照。
+
+### 代码实现（TypeScript）
+
+```ts
+function rangeBitwiseAnd(left: number, right: number): number {
+  let shift = 0;
+
+  while (left < right) {
+    // Strip differing low bits until both endpoints share the same prefix
+    left >>>= 1;
+    right >>>= 1;
+    shift++;
+  }
+
+  return left << shift;
+}
+```
+
+`>>>` 避免带符号右移在负数形态下的陷阱；对本题非负输入，与 `>>` 效果一致。若需与暴力对照：
+
+```ts
+function rangeBitwiseAndBrute(left: number, right: number): number {
+  let ans = left;
+
+  for (let i = left + 1; i <= right; i++) {
+    ans &= i;
+    if (ans === 0) break;
+  }
+
+  return ans;
+}
+```
+
+一旦 `ans` 变为 `0`，后续与运算不可能再变回非零，可提前结束。
+
+## 复杂度分析
+
+`left` 与 `right` 最多相差约 31 次移位（32 位整型），循环次数与位宽相关。
+
+<ComplexityCard
+  time="O(log n)"
+  space="O(1)"
+  note="n 为 right 量级；移位次数不超过 31。暴力扫区间 O(right - left) 会超时"
+/>
