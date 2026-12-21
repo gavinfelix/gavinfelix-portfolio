@@ -1,0 +1,97 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 202
+title: 'LeetCode 0202 - Happy Number'
+difficulty: 'easy'
+tags: ['hash-table', 'math', 'two-pointers']
+date: '2026-12-21'
+description: '反复将 n 替换为各位数字平方和，用集合或快慢指针检测是否落入不含 1 的环'
+---
+
+## 题目理解
+
+给定正整数 `n`，按如下规则不断变换：
+
+1. 将 `n` 的每一位数字取出，各自平方后求和，得到新值。
+2. 若最终能得到 `1`，则称 `n` 为 **快乐数**；若过程进入不含 `1` 的循环，则不是。
+
+例如：
+
+```ts
+n = 19
+// 1² + 9² = 82 → 8² + 2² = 68 → 6² + 8² = 100 → 1² + 0² + 0² = 1
+// 返回 true
+
+n = 2
+// 会进入 4 → 16 → 37 → … 的循环，永远到不了 1
+// 返回 false
+```
+
+与 [LeetCode 141 Linked List Cycle](/posts/leetcode-0141-linked-list-cycle) 类似，本题可视为在「数字 → 各位平方和」这条隐式链上判断是否会形成环；与 [LeetCode 203 Remove Linked List Elements](/posts/leetcode-0203-remove-linked-list-elements) 不同，这里没有显式链表，只有反复对整数做位运算。
+
+## 思路：检测循环
+
+定义 `next(n)` 为 `n` 各位数字平方和。序列要么到达 `1`，要么进入 **不以 1 为节点** 的环（经典例子：从很多数出发会掉进 `4 → 16 → 37 → …` 这一套）。
+
+**写法一：哈希集合**
+
+在变换过程中把出现过的数放进 `Set`。若某步得到 `1` 返回 `true`；若当前数已在集合中，说明进入环且环内没有 1，返回 `false`。
+
+**写法二：快慢指针（Floyd）**
+
+不显式存集合：慢指针每步走一步 `next`，快指针每步走两步。若某时刻 `slow === fast`，则相遇点若在环上；相遇后为 `1` 则是快乐数，否则不是。节省 O(循环长度) 的空间。
+
+下面给出集合写法（直观）与 Floyd 写法（省空间）。
+
+### 代码实现（TypeScript）
+
+```ts
+function sumOfSquaredDigits(n: number): number {
+  let total = 0;
+
+  while (n > 0) {
+    const digit = n % 10;
+    total += digit * digit;
+    n = Math.floor(n / 10);
+  }
+
+  return total;
+}
+
+function isHappy(n: number): boolean {
+  const seen = new Set<number>();
+
+  while (n !== 1 && !seen.has(n)) {
+    seen.add(n);
+    // Advance to the next number in the happy sequence
+    n = sumOfSquaredDigits(n);
+  }
+
+  return n === 1;
+}
+```
+
+Floyd 版本：
+
+```ts
+function isHappyFloyd(n: number): boolean {
+  let slow = n;
+  let fast = n;
+
+  do {
+    slow = sumOfSquaredDigits(slow);
+    fast = sumOfSquaredDigits(sumOfSquaredDigits(fast));
+  } while (slow !== fast);
+
+  return slow === 1;
+}
+```
+
+对 32 位整数，平方和序列在进入环之前步数有限（常见上界约在数百步内），两种写法在 LeetCode 数据规模下都足够快。
+
+<ComplexityCard
+  time="O(log n)"
+  space="O(log n)"
+  note="集合写法：时间与序列长度相关，每位数字处理 O(log n)；最坏空间为环长。Floyd 写法空间 O(1)"
+/>
