@@ -1,0 +1,91 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 204
+title: 'LeetCode 0204 - Count Primes'
+difficulty: 'medium'
+tags: ['array', 'math', 'enumeration']
+date: '2026-12-22'
+description: '埃拉托斯特尼筛法：从每个素数 p 起，标记其倍数合数，最后统计未标记个数'
+---
+
+## 题目理解
+
+给定整数 `n`，统计 **小于** `n` 的非负整数里有多少个 **素数**（质数）。
+
+素数指大于 1 且只能被 1 和自身整除的整数；`0` 和 `1` 不是素数。
+
+例如：
+
+```ts
+n = 10; // 小于 10 的素数：2, 3, 5, 7 → 4
+
+n = 0; // 没有小于 0 的数 → 0
+
+n = 1; // 没有小于 1 的素数 → 0
+```
+
+注意上界是 **严格小于** `n`，不要误把 `n` 本身算进去。
+
+## 思路：埃拉托斯特尼筛法（Sieve of Eratosthenes）
+
+若对每个数 `x < n` 都试除到 √x，最坏接近 O(n√n)，`n` 较大时会超时。
+
+筛法的想法：从小到大的素数 `p`，把 `p` 的倍数（从 `p²` 开始）全部标为合数。为什么从 `p²` 起？更小的倍数 `k·p` 里，若 `k < p`，则 `k` 在更小的素因子处已被标记过。
+
+开一个长度为 `n` 的布尔数组 `isComposite`（或反向用 `isPrime`）：
+
+1. 从 `p = 2` 到 `⌊√(n-1)⌋`（或循环到 `p * p < n`）：
+   - 若 `p` 尚未被标为合数，则从 `p * p` 开始，步长 `p`，将 `isComposite[p * p], isComposite[p * p + p], …` 标为 `true`。
+2. 统计 `isComposite[i] === false` 且 `i >= 2` 的个数。
+
+`n` 很小时（`n <= 2`）直接返回 `0`，避免开数组却没有任何候选素数。
+
+### 代码实现（TypeScript）
+
+```ts
+function countPrimes(n: number): number {
+  if (n <= 2) return 0;
+
+  const isComposite = new Array<boolean>(n).fill(false);
+  let count = 0;
+
+  for (let p = 2; p * p < n; p++) {
+    if (isComposite[p]) continue;
+
+    for (let multiple = p * p; multiple < n; multiple += p) {
+      isComposite[multiple] = true;
+    }
+  }
+
+  for (let i = 2; i < n; i++) {
+    if (!isComposite[i]) count++;
+  }
+
+  return count;
+}
+```
+
+内层从 `p * p` 起跳，避免重复标记；外层只对「仍为素数候选」的 `p` 启动内层循环。
+
+若要与试除对照（小 `n` 可用，大 `n` 会 TLE）：
+
+```ts
+function isPrimeTrial(x: number): boolean {
+  if (x < 2) return false;
+  for (let d = 2; d * d <= x; d++) {
+    if (x % d === 0) return false;
+  }
+  return true;
+}
+```
+
+## 复杂度分析
+
+标记阶段：每个合数至多被其最小素因子对应的内层循环标一次；经典结论是总时间约为 O(n log log n)。
+
+<ComplexityCard
+  time="O(n log log n)"
+  space="O(n)"
+  note="布尔数组 isComposite；逐数试除为 O(n√n)"
+/>
