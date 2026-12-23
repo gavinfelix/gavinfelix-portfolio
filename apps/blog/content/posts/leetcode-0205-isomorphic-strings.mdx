@@ -1,0 +1,112 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 205
+title: 'LeetCode 0205 - Isomorphic Strings'
+difficulty: 'easy'
+tags: ['string', 'hash-table']
+date: '2026-12-23'
+description: '双哈希表维护 s→t 与 t→s 的一一对应，同下标字符必须双向映射一致'
+---
+
+## 题目理解
+
+给定两个字符串 `s` 和 `t`，判断它们是否 **同构（isomorphic）**。
+
+同构的意思是：可以把 `s` 中的每个字符替换成某个字符，得到 `t`；替换时需满足：
+
+- `s` 中**同一字符**的所有出现必须替换成**同一个**字符；
+- 不同字符不能替换成**同一个**字符（映射必须是一一对应）；
+- 替换后字符的**相对顺序**不变。
+
+例如：
+
+```ts
+s = "egg", t = "add" // true：e→a, g→d
+
+s = "foo", t = "bar" // false：o 既要映射到 a 又要映射到 r
+
+s = "paper", t = "title" // true：p→t, a→i, e→l, r→e
+
+s = "badc", t = "baba" // false：a 与 d 都映射到 b，违反一一对应
+```
+
+两串长度必须相等；否则不可能同构。
+
+## 思路：双向哈希映射
+
+按位置 `i` 从左到右扫描，记 `c = s[i]`、`d = t[i]`。
+
+需要同时维护两个映射：
+
+- `sToT`：`s` 的字符到 `t` 的字符；
+- `tToS`：`t` 的字符到 `s` 的字符。
+
+对当前位置：
+
+1. 若 `sToT` 已有 `c` 且不等于 `d`，或 `tToS` 已有 `d` 且不等于 `c`，说明出现冲突，返回 `false`。
+2. 否则把 `(c, d)` 写入两个表，继续下一位置。
+
+扫完且无冲突则返回 `true`。
+
+这与 [LeetCode 242 Valid Anagram](/posts/leetcode-0242-valid-anagram) 用频数检查「多重集」不同；同构要求的是**保序一一字符替换**，而不是字母 multiset 相同。
+
+### 代码实现（TypeScript）
+
+```ts
+function isIsomorphic(s: string, t: string): boolean {
+  if (s.length !== t.length) return false;
+
+  const sToT = new Map<string, string>();
+  const tToS = new Map<string, string>();
+
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    const d = t[i];
+
+    if (sToT.has(c) && sToT.get(c) !== d) return false;
+    if (tToS.has(d) && tToS.get(d) !== c) return false;
+
+    sToT.set(c, d);
+    tToS.set(d, c);
+  }
+
+  return true;
+}
+```
+
+也可以把「第一次出现的对应关系」存进表里，之后只查不重写；上面写法在映射已成立时重复 `set` 无副作用，逻辑更直白。
+
+### 固定大小数组写法（ASCII）
+
+若题目保证为小写字母，可用长度为 26 的数组代替 `Map`，下标 `c.charCodeAt(0) - 97`：
+
+```ts
+function isIsomorphicAscii(s: string, t: string): boolean {
+  if (s.length !== t.length) return false;
+
+  const sToT = new Array<number>(26).fill(-1);
+  const tToS = new Array<number>(26).fill(-1);
+
+  for (let i = 0; i < s.length; i++) {
+    const a = s.charCodeAt(i) - 97;
+    const b = t.charCodeAt(i) - 97;
+
+    if (sToT[a] === -1) sToT[a] = b;
+    else if (sToT[a] !== b) return false;
+
+    if (tToS[b] === -1) tToS[b] = a;
+    else if (tToS[b] !== a) return false;
+  }
+
+  return true;
+}
+```
+
+LeetCode 205 的字符集是任意可打印字符，主解法仍推荐 `Map`。
+
+<ComplexityCard
+  time="O(n)"
+  space="O(k)"
+  note="n 为字符串长度；k 为 s、t 中出现过的不同字符数，映射表规模 O(k)"
+/>
