@@ -1,0 +1,116 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 208
+title: 'LeetCode 0208 - Implement Trie (Prefix Tree)'
+difficulty: 'medium'
+tags: ['trie', 'design', 'hash-table', 'string']
+date: '2026-12-24'
+description: '字符映射的字典树节点，insert 标记单词结尾，search 与 startsWith 沿边贪心下降'
+---
+
+## 题目理解
+
+实现一棵 **字典树（Trie，也叫前缀树）**，支持：
+
+- `Trie()`：初始化空树
+- `insert(word)`：插入字符串 `word`
+- `search(word)`：若 `word` 曾作为完整单词插入过则返回 `true`，否则 `false`
+- `startsWith(prefix)`：是否存在某个已插入单词以 `prefix` 为前缀
+
+注意：`search` 与 `startsWith` 不同——前者要求路径终点是「单词结尾」标记，后者只要求路径存在。
+
+例如：
+
+```ts
+const trie = new Trie();
+trie.insert("apple");
+trie.search("apple");   // true
+trie.search("app");     // false（"app" 只是前缀，未作为完整词插入）
+trie.startsWith("app"); // true
+trie.insert("app");
+trie.search("app");     // true
+```
+
+与 [LeetCode 0205 Isomorphic Strings](/posts/leetcode-0205-isomorphic-strings) 的单次字符串映射不同，Trie 把 **多组字符串共享的前缀** 压在同一条路径上，适合自动补全、前缀查询与词典类题。
+
+## 思路：子节点表 + 结尾标记
+
+每个节点表示「从根走到这里」的前缀字符串，需要：
+
+1. **`children`**：`字符 -> 子节点`，下一层继续拼出更长前缀。用 `Map` 即可（字符集为任意可打印字符）；若限定为小写字母，也可用长度为 26 的数组。
+2. **`isEnd`**：当前节点是否是一条 **完整单词** 的最后一个字符。
+
+操作：
+
+- **`insert(word)`**：从根出发，对 `word` 的每个字符 `c`，若没有对应子节点则新建；最后将落脚节点的 `isEnd` 设为 `true`。
+- **`search(word)`**：与 `insert` 相同地沿边下降；若中途缺边返回 `false`；走完且 `isEnd === true` 才返回 `true`。
+- **`startsWith(prefix)`**：同样沿边下降，只要全程有边即可返回 `true`，不要求 `isEnd`。
+
+### 代码实现（TypeScript）
+
+```ts
+class TrieNode {
+  children: Map<string, TrieNode>;
+  isEnd: boolean;
+
+  constructor() {
+    this.children = new Map();
+    this.isEnd = false;
+  }
+}
+
+class Trie {
+  private root: TrieNode;
+
+  constructor() {
+    this.root = new TrieNode();
+  }
+
+  insert(word: string): void {
+    let node = this.root;
+    for (const ch of word) {
+      if (!node.children.has(ch)) {
+        node.children.set(ch, new TrieNode());
+      }
+      node = node.children.get(ch)!;
+    }
+    node.isEnd = true;
+  }
+
+  search(word: string): boolean {
+    const node = this.walk(word);
+    return node !== null && node.isEnd;
+  }
+
+  startsWith(prefix: string): boolean {
+    return this.walk(prefix) !== null;
+  }
+
+  // Descend from root following prefix; null if any character is missing
+  private walk(prefix: string): TrieNode | null {
+    let node = this.root;
+    for (const ch of prefix) {
+      const next = node.children.get(ch);
+      if (next === undefined) return null;
+      node = next;
+    }
+    return node;
+  }
+}
+```
+
+`walk` 抽出公共下降逻辑，避免 `search` 与 `startsWith` 重复实现；与 [LeetCode 0155 Min Stack](/posts/leetcode-0155-min-stack) 一样属于 **设计题**：接口清晰、内部用辅助结构维护不变式（这里是前缀树结构与 `isEnd` 语义）。
+
+## 复杂度分析
+
+设单次操作涉及的字符串长度为 `m`，树中已插入字符总规模为 `N`（所有单词长度之和）。
+
+- 每次 `insert` / `search` / `startsWith` 最多访问 `m` 个节点，时间 **O(m)**。
+- 空间取决于存储的节点数，最坏 **O(N)**；无共享前缀时每个字符对应一个新节点。
+
+<ComplexityCard
+  time="O(m)"
+  space="O(N)"
+  note="m 为单次 word 或 prefix 长度；N 为已插入字符串的总字符数（共享前缀时节点数小于 N）"
+/>
