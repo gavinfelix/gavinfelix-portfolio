@@ -1,0 +1,114 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 211
+title: 'LeetCode 0211 - Design Add and Search Words Data Structure'
+difficulty: 'medium'
+tags: ['trie', 'design', 'depth-first-search', 'string']
+date: '2026-12-25'
+description: '字典树插入普通单词；带点号通配符的 search 在 Trie 上做 DFS 匹配'
+---
+
+## 题目理解
+
+设计一个支持下列操作的数据结构（单词仅由小写字母组成）：
+
+- `WordDictionary()`：初始化空结构
+- `addWord(word)`：添加字符串 `word`
+- `search(word)`：若结构中存在某个单词能与 `word` **完全匹配** 则返回 `true`。`word` 中可能包含字符 `'.'`，表示可以匹配任意一个字母
+
+例如：
+
+```ts
+const dict = new WordDictionary();
+dict.addWord("bad");
+dict.addWord("dad");
+dict.addWord("mad");
+dict.search("pad"); // false
+dict.search("bad"); // true
+dict.search(".ad"); // true（可匹配 bad / dad / mad）
+dict.search("b.."); // true（可匹配 bad）
+```
+
+与 [LeetCode 208 Implement Trie (Prefix Tree)](/posts/leetcode-0208-implement-trie-prefix-tree) 的 `search` 只能精确匹配字母不同，本题在遇 `.` 时需要**尝试所有子节点**继续匹配后缀。
+
+## 思路：Trie + 通配符 DFS
+
+插入与标准 Trie 相同：沿字符边下降，在单词结尾打 `isEnd` 标记。
+
+`search(word)` 从根出发，设当前节点为 `node`、下标为 `i`：
+
+- 若 `i === word.length`：返回 `node.isEnd`
+- 若 `word[i] === '.'`：对 `node` 的**每一个**子节点递归 `dfs(child, i + 1)`，任一返回 `true` 即成功
+- 否则：若存在 `word[i]` 对应子边，递归该子节点；否则返回 `false`
+
+`.` 会分支，最坏要探索多条路径；字母边仍是确定的单路下降。与 [LeetCode 79 Word Search](/posts/leetcode-0079-word-search) 一样，通配带来的多分支适合用 DFS 回溯式展开（这里不需要撤销状态，只读 Trie）。
+
+### 代码实现（TypeScript）
+
+```ts
+class TrieNode {
+  children: Map<string, TrieNode>;
+  isEnd: boolean;
+
+  constructor() {
+    this.children = new Map();
+    this.isEnd = false;
+  }
+}
+
+class WordDictionary {
+  private root: TrieNode;
+
+  constructor() {
+    this.root = new TrieNode();
+  }
+
+  addWord(word: string): void {
+    let node = this.root;
+    for (const ch of word) {
+      if (!node.children.has(ch)) {
+        node.children.set(ch, new TrieNode());
+      }
+      node = node.children.get(ch)!;
+    }
+    node.isEnd = true;
+  }
+
+  search(word: string): boolean {
+    const dfs = (node: TrieNode, index: number): boolean => {
+      if (index === word.length) return node.isEnd;
+
+      const ch = word[index];
+
+      if (ch === ".") {
+        for (const child of node.children.values()) {
+          if (dfs(child, index + 1)) return true;
+        }
+        return false;
+      }
+
+      const next = node.children.get(ch);
+      if (next === undefined) return false;
+      return dfs(next, index + 1);
+    };
+
+    return dfs(this.root, 0);
+  }
+}
+```
+
+`addWord` 与 208 的 `insert` 等价；`search` 把「沿边走」与「遇点号扇出」分开，避免在循环里混杂递归逻辑。
+
+## 复杂度分析
+
+设已插入单词总字符数为 `N`，单次 `addWord` 长度为 `m`。
+
+- `addWord`：O(m) 时间，最多新建 O(m) 个节点。
+- `search`：无通配符时 O(m)；含 `k` 个点号时，最坏可近似 **O(26^k · m)**（每层 `.` 最多试 26 条边），数据很强时可能较慢；面试中 Trie + DFS 仍是标准答案。
+
+<ComplexityCard
+  time="O(m) 精确匹配；含 k 个 '.' 最坏 O(26^k · m)"
+  space="O(N + m)"
+  note="Trie 存全部单词；search 递归栈深度 O(m)"
+/>
