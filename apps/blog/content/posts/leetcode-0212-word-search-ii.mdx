@@ -1,0 +1,148 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 212
+title: 'LeetCode 0212 - Word Search II'
+difficulty: 'hard'
+tags: ['trie', 'backtracking', 'array', 'matrix']
+date: '2026-12-26'
+description: '先把单词集插入 Trie，再在棋盘上 DFS 沿 Trie 边走；命中单词时收集并剪枝无用分支'
+---
+
+## 题目理解
+
+给定一个 `m x n` 的字符二维数组 `board` 和一个字符串数组 `words`，返回所有在 `board` 上出现过的单词。
+
+单词必须按**字母顺序**经过**水平或垂直相邻**的单元格构成，且**同一格在同一单词路径中不能重复使用**。
+
+例如：
+
+```ts
+board = [
+  ["o", "a", "a", "n"],
+  ["e", "t", "a", "e"],
+  ["i", "h", "k", "r"],
+  ["i", "f", "l", "v"]
+];
+words = ["oath", "pea", "eat", "rain"]
+// 返回 ["eat", "oath"]（顺序不限）
+
+board = [["a"]], words = ["a"]
+// 返回 ["a"]
+```
+
+与 [LeetCode 79 Word Search](/posts/leetcode-0079-word-search) 的单词匹配相比，本题要在棋盘上同时找出 **多个** 目标串；对每个 `word` 各自做一遍 79 题式 DFS 容易超时。与 [LeetCode 208 Implement Trie (Prefix Tree)](/posts/leetcode-0208-implement-trie-prefix-tree) 结合，可以把「当前路径是否是某个待找单词的前缀」放进一次共享搜索里。
+
+## 思路：Trie + 棋盘 DFS + 剪枝
+
+**第一步：建 Trie**
+
+把所有 `words` 插入 Trie。在单词结尾节点上额外存完整字符串 `word`（或只打 `isEnd` 再回溯拼接），便于 DFS 走到终点时直接 `push` 进答案。
+
+**第二步：从每个格子启动 DFS**
+
+与 79 题类似：当前在 `(r, c)`、Trie 上当前节点为 `node`：
+
+- 若 `board[r][c]` 不是 `node` 的子边字符，返回
+- 沿边走一步到 `next`
+- 若 `next.word` 非空，说明匹配到一个待输出单词：加入结果，并把 `next.word` 置空，避免同一路径重复上报
+- 用临时标记（如把 `board[r][c]` 改成 `#`）表示已访问，向四邻继续 `dfs`
+- 回溯时恢复格子字符
+
+**第三步：剪枝（重要）**
+
+某次找到单词后，若该 Trie 节点已无其他子节点且不再挂新词，可从父节点 `children` 中 **删除** 这条边。后续 DFS 不再进入已「搜干」的前缀，能显著减少重复探索。当根节点没有子边时，可提前结束外层循环。
+
+字母集合为小写字母时，也可用长度为 26 的数组代替 `Map` 存子节点；下面用 `Map` 与 208、211 题风格一致。
+
+### 代码实现（TypeScript）
+
+```ts
+class TrieNode212 {
+  children: Map<string, TrieNode212>;
+  word: string | null;
+
+  constructor() {
+    this.children = new Map();
+    this.word = null;
+  }
+}
+
+function findWords(board: string[][], words: string[]): string[] {
+  const root = new TrieNode212();
+
+  for (const w of words) {
+    let node = root;
+    for (const ch of w) {
+      if (!node.children.has(ch)) {
+        node.children.set(ch, new TrieNode212());
+      }
+      node = node.children.get(ch)!;
+    }
+    node.word = w;
+  }
+
+  const result: string[] = [];
+  const rows = board.length;
+  const cols = board[0].length;
+
+  const dfs = (r: number, c: number, node: TrieNode212): void => {
+    const ch = board[r][c];
+    const next = node.children.get(ch);
+    if (next === undefined) return;
+
+    if (next.word !== null) {
+      result.push(next.word);
+      next.word = null;
+    }
+
+    const saved = board[r][c];
+    board[r][c] = "#";
+
+    const directions = [
+      [0, 1],
+      [0, -1],
+      [1, 0],
+      [-1, 0],
+    ];
+
+    for (const [dr, dc] of directions) {
+      const nr = r + dr;
+      const nc = c + dc;
+      if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && board[nr][nc] !== "#") {
+        dfs(nr, nc, next);
+      }
+    }
+
+    board[r][c] = saved;
+
+    if (next.children.size === 0 && next.word === null) {
+      node.children.delete(ch);
+    }
+  };
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (root.children.size === 0) break;
+      dfs(r, c, root);
+    }
+  }
+
+  return result;
+}
+```
+
+外层对每个起点调用 DFS，内层只在 Trie 存在对应边时才深入，避免像「每个 word 跑一遍 79」那样反复验证不可能的前缀。
+
+## 复杂度分析
+
+设棋盘大小为 `R · C`，单词总字符数为 `W`（所有 `words` 长度之和），单词个数为 `k`。
+
+- 建 Trie：时间 O(W)，空间 O(W)（节点数与总字符规模同阶）。
+- DFS：最坏仍可能很大（路径与 Trie 分支交叉），但 Trie 引导使搜索**共享前缀**；配合删除空枝后，实践上远好于对 `k` 个单词各做独立回溯。单格仍至多被每条从该格出发的路径访问一次（`#` 标记），与 79 题相同。
+
+<ComplexityCard
+  time="O(R · C · 4^L) 最坏形态；Trie + 剪枝后通常远优"
+  space="O(W + R · C)"
+  note="W 为 Trie 规模；递归栈深度 O(L)，L 为当前匹配的最长单词长度；原地标记棋盘不额外开 visited"
+/>
