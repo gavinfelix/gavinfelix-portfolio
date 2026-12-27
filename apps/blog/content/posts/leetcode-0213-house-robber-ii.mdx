@@ -1,0 +1,85 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 213
+title: 'LeetCode 0213 - House Robber II'
+difficulty: 'medium'
+tags: ['array', 'dynamic-programming']
+date: '2026-12-27'
+description: '环形成链：不能同时偷首尾，拆成两条直线区间分别做 198 题 DP，取较大值'
+---
+
+## 题目理解
+
+给定一个非负整数数组 `nums`，`nums[i]` 表示第 `i` 间房屋中的金额。房屋按 **环形** 排列：第一间与最后一间相邻。
+
+在同一晚 **不能偷窃相邻的两间房屋**，返回在不触发警报的前提下能偷到的 **最大总金额**。
+
+例如：
+
+```ts
+nums = [2, 3, 2]
+// 不能同时偷下标 0 与 2，最优为偷下标 1 → 3
+
+nums = [1, 2, 3, 1]
+// 偷下标 0 与 2 → 1 + 3 = 4
+
+nums = [1, 2, 3]
+// 最优为 3（只偷一间）
+```
+
+与 [LeetCode 198 House Robber](/posts/leetcode-0198-house-robber) 相比：本题在直线约束之外，首尾两间房也不能同晚被偷。
+
+## 思路：拆掉环，两次一维 DP
+
+环形约束等价于：**下标 0 与下标 n - 1 至多选一间**。
+
+因此全局最优必属于两类之一：
+
+- **不偷第 0 间**：只在子数组 `nums[1 .. n - 1]` 上按 198 题规则求最大收益
+- **不偷最后一间**：只在子数组 `nums[0 .. n - 2]` 上同样求解
+
+答案为两者较大值。当 `nums.length === 1` 时子数组为空，直接返回 `nums[0]`。
+
+在 **直线** 子数组上，用滚动变量维护「到上一间、上上一间的最优值」，与 198 题相同：
+
+```ts
+take = prevSkip + nums[i]; // steal house i
+skip = Math.max(prevTake, prevSkip); // skip house i
+```
+
+每个子问题 O(n)，共两次扫描；额外空间 O(1)。
+
+### 代码实现（TypeScript）
+
+```ts
+function rob(nums: number[]): number {
+  const n = nums.length;
+  if (n === 1) return nums[0];
+  if (n === 2) return Math.max(nums[0], nums[1]);
+
+  const robRange = (start: number, end: number): number => {
+    let prevSkip = 0;
+    let prevTake = 0;
+
+    for (let i = start; i <= end; i++) {
+      const skip = Math.max(prevTake, prevSkip);
+      const take = prevSkip + nums[i];
+      prevSkip = skip;
+      prevTake = take;
+    }
+
+    return Math.max(prevTake, prevSkip);
+  };
+
+  return Math.max(robRange(0, n - 2), robRange(1, n - 1));
+}
+```
+
+`robRange` 与 198 题核心转移一致，只是限定下标区间；环形的「首尾不能同选」被分解成两个互斥的直线子问题，无需在状态里显式记录是否偷了第 0 间。
+
+<ComplexityCard
+  time="O(n)"
+  space="O(1)"
+  note="对两条长度均为 O(n) 的区间各做一次线性 DP；仅使用常数个滚动变量"
+/>
