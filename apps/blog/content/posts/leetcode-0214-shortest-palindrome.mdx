@@ -1,0 +1,95 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 214
+title: 'LeetCode 0214 - Shortest Palindrome'
+difficulty: 'hard'
+tags: ['string', 'kmp', 'rolling-hash']
+date: '2026-12-28'
+description: '最长回文前缀等价于 KMP 在 s + # + reverse(s) 上的 LPS 尾项，缺失后缀反转后拼到前面'
+---
+
+## 题目理解
+
+给定字符串 `s`，在 **前面** 拼接若干字符，使结果成为回文串。
+
+要求拼出的回文串 **尽可能短**，返回该回文串。
+
+例如：
+
+```ts
+s = "aacecaaa"
+// 前缀 "aacecaa" 已是回文，只需在前面加 "a" → "aaacecaaa"
+
+s = "abcd"
+// 没有更长的回文前缀，需在前面加 "dcba" → "dcbabcd"
+```
+
+只允许在头部插入字符，等价于：找到 `s` 的最长 **回文前缀**，再把该前缀之后的后缀反转，接到 `s` 前面。
+
+## 思路：KMP 的 LPS（最长相同前后缀）
+
+若 `s` 的长度为 `n`，最长回文前缀长度为 `k`（`0 <= k <= n`），则答案为：
+
+```ts
+reverse(s.slice(k)) + s
+```
+
+直接枚举每个前缀是否回文需要 O(n²)。利用 KMP 预处理可以在 O(n) 内求出 `k`。
+
+构造辅助串：
+
+```ts
+combined = s + '#' + reverse(s)
+```
+
+`#` 保证 `s` 的后缀与反转段的前缀不会在 `#` 两侧误匹配。
+
+对 `combined` 计算经典 **失配函数** `lps`（或称 π / prefix function）：`lps[i]` 为 `combined[0..i]` 的最长 **真** 前后缀相同长度。
+
+`lps` 的最后一个值即 `s` 与 `reverse(s)` 的最长公共前后缀长度，也就是 `s` 的最长回文前缀长度 `k`。
+
+原因简述：`combined` 末尾落在 `reverse(s)` 段；能与 `s` 前缀对齐的一段前后缀，对应 `s` 的某个前缀与其自身的反序相等，即该前缀为回文。
+
+实现时只需维护 `lps` 数组（或滚动变量），一次扫描 `combined`；最后用 `reverse(s.slice(k)) + s` 组装答案。
+
+### 代码实现（TypeScript）
+
+```ts
+function shortestPalindrome(s: string): string {
+  if (s.length <= 1) return s;
+
+  const rev = s.split('').reverse().join('');
+  const combined = `${s}#${rev}`;
+  const lps: number[] = new Array(combined.length).fill(0);
+
+  for (let i = 1; i < combined.length; i++) {
+    let j = lps[i - 1];
+
+    while (j > 0 && combined[i] !== combined[j]) {
+      j = lps[j - 1];
+    }
+
+    if (combined[i] === combined[j]) {
+      j++;
+    }
+
+    lps[i] = j;
+  }
+
+  const palindromePrefixLen = lps[combined.length - 1];
+  const suffixToMirror = s.slice(palindromePrefixLen);
+
+  return suffixToMirror.split('').reverse().join('') + s;
+}
+```
+
+`s` 本身已是回文时，`palindromePrefixLen === s.length`，追加部分为空串，直接返回 `s`。`#` 分隔符是 KMP 里常用的「阻断」写法，避免跨越拼接点的伪匹配。
+
+若不想显式建 `combined`，也可用 Z 函数或字符串哈希二分最长回文前缀；KMP 写法常数小，且 `lps` 末项直接给出「最长回文前缀」长度，与暴力从长到短枚举前缀相比省去重复比较。
+
+<ComplexityCard
+  time="O(n)"
+  space="O(n)"
+  note="combined 长度为 2n+1，lps 数组线性；可改为只存 lps 末项的滚动写法，但仍是 O(n) 时间"
+/>
