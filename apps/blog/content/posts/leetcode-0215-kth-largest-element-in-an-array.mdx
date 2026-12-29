@@ -1,0 +1,91 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 215
+title: 'LeetCode 0215 - Kth Largest Element in an Array'
+difficulty: 'medium'
+tags: ['array', 'divide-and-conquer', 'quickselect']
+date: '2026-12-29'
+description: '第 k 大等价于升序排序后下标 n-k；快速选择按划分位置只递归一侧，平均线性时间'
+---
+
+## 题目理解
+
+给定整数数组 `nums` 和整数 `k`，返回数组中第 **k** 大的元素。
+
+这里的「第 k 大」是按 **排序后** 从大到小数的次序，不是第 k 个 **互异** 元素。
+
+例如：
+
+```ts
+nums = [3, 2, 1, 5, 6, 4], k = 2 // 5（第二大是 5）
+nums = [3, 2, 3, 1, 2, 4, 5, 5, 6], k = 4 // 4
+```
+
+## 思路：快速选择（Quickselect）
+
+若数组升序排序，第 k 大对应下标 `n - k` 的元素。完全排序是 O(n log n)。
+
+**快速选择** 借用快排的 `partition`：随机（或固定）选一个 `pivot`，把小于 pivot 的放左边、大于的放右边，`pivot` 的最终下标为 `p`。
+
+- 若 `p === n - k`，当前 pivot 就是答案
+- 若 `p < n - k`，第 k 大一定在 pivot **右侧**，只递归右半段
+- 若 `p > n - k`，只递归左半段
+
+平均每次划分缩掉一半规模，期望 O(n)；最坏每次只去掉一个元素，O(n²)。工程上常对 pivot 做随机化降低最坏情况概率。
+
+另一种常见写法是维护大小为 `k` 的 **最小堆**，堆顶是「当前见过的第 k 大」；扫一遍是 O(n log k)，与 [LeetCode 347 Top K Frequent Elements](/posts/leetcode-0347-top-k-frequent-elements) 里「堆维护前 k」的套路同类，但本题要的是 **单个第 k 大**，快速选择在 `k` 接近 n 时往往更省。
+
+### 代码实现（TypeScript）
+
+```ts
+function findKthLargest(nums: number[], k: number): number {
+  const targetIndex = nums.length - k;
+
+  const partition = (left: number, right: number): number => {
+    const pivotIndex = left + Math.floor(Math.random() * (right - left + 1));
+    const pivotValue = nums[pivotIndex];
+
+    // Move pivot to the end so we can scan [left, right)
+    [nums[pivotIndex], nums[right]] = [nums[right], nums[pivotIndex]];
+
+    let storeIndex = left;
+
+    for (let i = left; i < right; i++) {
+      if (nums[i] < pivotValue) {
+        [nums[i], nums[storeIndex]] = [nums[storeIndex], nums[i]];
+        storeIndex++;
+      }
+    }
+
+    [nums[storeIndex], nums[right]] = [nums[right], nums[storeIndex]];
+    return storeIndex;
+  };
+
+  let left = 0;
+  let right = nums.length - 1;
+
+  while (left <= right) {
+    const p = partition(left, right);
+
+    if (p === targetIndex) {
+      return nums[p];
+    }
+    if (p < targetIndex) {
+      left = p + 1;
+    } else {
+      right = p - 1;
+    }
+  }
+
+  return nums[targetIndex]; // unreachable if k is valid
+}
+```
+
+`partition` 按 **升序** 意义把「小于 pivot」的挤到左侧，最终 pivot 落在排序后的正确位置；外层只沿包含 `targetIndex` 的一侧收缩区间，不必排完整数组。原地交换会打乱原数组顺序，题目只要求返回值，通常可以接受。
+
+<ComplexityCard
+  time="O(n) 平均，O(n²) 最坏"
+  space="O(1)"
+  note="原地划分；递归可改为 while 循环实现，避免栈空间"
+/>
