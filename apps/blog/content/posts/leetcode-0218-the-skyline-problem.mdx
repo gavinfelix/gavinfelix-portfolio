@@ -1,0 +1,139 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 218
+title: 'LeetCode 0218 - The Skyline Problem'
+difficulty: 'hard'
+tags: ['array', 'heap-priority-queue', 'line-sweep', 'divide-and-conquer']
+date: '2026-12-30'
+description: '按 x 扫描临界事件，大根堆维护当前有效楼高，高度变化时记录轮廓点'
+---
+
+## 题目理解
+
+给定若干矩形大楼，每个大楼用三元组 `[left, right, height]` 表示：在区间 `[left, right)` 上高度恒为 `height`。
+
+天空 **轮廓线** 是从远处看大楼顶部形成的折线。返回轮廓关键点的列表，每个点为 `[x, height]`，按 `x` 升序，且相邻点高度不同。
+
+例如：
+
+```ts
+buildings = [[2,9,10],[3,7,15],[5,12,12],[15,20,10],[19,24,8]]
+// [[2,10],[3,15],[7,12],[12,0],[15,10],[20,8],[24,0]]
+
+buildings = [[0,2,3],[2,5,3]]
+// [[0,3],[5,0]]
+```
+
+坐标可能很大，大楼数量 `n` 可达 `10^4`，需要高效求轮廓而不是对每一格 x 暴力扫描。
+
+## 思路：扫描线 + 大根堆
+
+把每栋楼拆成两个 **临界事件**（在 x 处高度可能变化）：
+
+- 左端 `left`：楼开始出现，记为 `(left, -height, right)`，高度取负是为了排序时「起点」排在「终点」之前，且较高的楼先处理
+- 右端 `right`：楼结束，记为 `(right, height, right)`（第三项此处不用，占位即可）
+
+按 `x` 升序排序；同一 `x` 上按第二维升序（负高度更小的在前，即更高的楼先入场；同为终点时较矮的先离场）。
+
+从左到右扫 `x`，用 **大根堆** 维护「当前仍覆盖该 x 的楼」的最大高度。堆元素存 `[height, rightEdge]`，表示这栋楼在 `rightEdge` 处结束。
+
+对每个坐标 `x`：
+
+1. 处理该 `x` 上的全部事件：若第二维为负，把 `[-h, right]` 入堆
+2. 弹出堆顶中 `rightEdge <= x` 的过期楼（楼在 `right` 处结束，在 `x = right` 时不再计入）
+3. 若堆顶最大高度与上一记录不同，把 `[x, maxHeight]` 加入答案
+
+堆中始终保留一个 `[0, +∞)` 作为地面，保证堆非空。与 [LeetCode 215 Kth Largest Element in an Array](/posts/leetcode-0215-kth-largest-element-in-an-array) 不同，这里堆维护的是 **动态集合上的最值**；与 [LeetCode 56 Merge Intervals](/posts/leetcode-0056-merge-intervals) 一样，需要先对几何端点排序，再在扫描过程中维护当前活跃的区间信息。
+
+### 代码实现（TypeScript）
+
+```ts
+function getSkyline(buildings: number[][]): number[][] {
+  const events: number[][] = [];
+
+  for (const [left, right, height] of buildings) {
+    events.push([left, -height, right]);
+    events.push([right, height, right]);
+  }
+
+  events.sort((a, b) => (a[0] === b[0] ? a[1] - b[1] : a[0] - b[0]));
+
+  // Max-heap by height; each entry is [height, rightEdge]
+  const heap: number[][] = [[0, Number.POSITIVE_INFINITY]];
+  const result: number[][] = [];
+  let prevMax = 0;
+  let i = 0;
+
+  const push = (item: number[]) => {
+    heap.push(item);
+    let idx = heap.length - 1;
+    while (idx > 0) {
+      const parent = Math.floor((idx - 1) / 2);
+      if (heap[parent][0] >= heap[idx][0]) break;
+      [heap[parent], heap[idx]] = [heap[idx], heap[parent]];
+      idx = parent;
+    }
+  };
+
+  const pop = (): number[] => {
+    const top = heap[0];
+    const last = heap.pop()!;
+    if (heap.length > 0) {
+      heap[0] = last;
+      let idx = 0;
+      while (true) {
+        let largest = idx;
+        const leftChild = 2 * idx + 1;
+        const rightChild = 2 * idx + 2;
+        if (leftChild < heap.length && heap[leftChild][0] > heap[largest][0]) {
+          largest = leftChild;
+        }
+        if (rightChild < heap.length && heap[rightChild][0] > heap[largest][0]) {
+          largest = rightChild;
+        }
+        if (largest === idx) break;
+        [heap[idx], heap[largest]] = [heap[largest], heap[idx]];
+        idx = largest;
+      }
+    }
+    return top;
+  };
+
+  const pruneExpired = (x: number) => {
+    while (heap.length > 0 && heap[0][1] <= x) {
+      pop();
+    }
+  };
+
+  while (i < events.length) {
+    const x = events[i][0];
+
+    while (i < events.length && events[i][0] === x) {
+      const h = events[i][1];
+      if (h < 0) {
+        push([-h, events[i][2]]);
+      }
+      i++;
+    }
+
+    pruneExpired(x);
+
+    const curMax = heap[0][0];
+    if (curMax !== prevMax) {
+      result.push([x, curMax]);
+      prevMax = curMax;
+    }
+  }
+
+  return result;
+}
+```
+
+事件第二维为正时只影响排序顺序，真正移除楼靠 `rightEdge <= x` 时从堆顶清理。同一 `x` 先处理所有入堆再统一 `prune`，保证在 `x = right` 处该楼已不参与最大高度比较。
+
+<ComplexityCard
+  time="O(n log n)"
+  space="O(n)"
+  note="2n 个事件排序 O(n log n)；每个事件至多入堆一次、出堆一次，堆操作 O(log n)"
+/>
