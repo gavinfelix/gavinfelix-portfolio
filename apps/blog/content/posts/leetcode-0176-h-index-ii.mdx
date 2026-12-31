@@ -1,0 +1,80 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 176
+title: 'LeetCode 176 - H-Index II'
+difficulty: 'medium'
+tags: ['array', 'binary-search']
+date: '2026-12-31'
+description: '在升序引用次数数组上对 h 二分：若第 n−h 篇引用数 ≥ h，则 h 可行并尝试更大'
+---
+
+## 题目理解
+
+给定整数数组 `citations`，其中 `citations[i]` 表示研究者的第 `i` 篇论文被引用的次数。数组按 **非降序** 排列。
+
+返回该研究者的 **h 指数**（h-index）：最大的整数 `h`，使得研究者至少有 `h` 篇论文的引用次数 **不少于** `h`。
+
+例如：
+
+```ts
+citations = [0, 1, 3, 5, 6] // 返回 3
+// 至少有 3 篇论文引用次数 ≥ 3（例如 3、5、6）
+
+citations = [1, 2, 100] // 返回 2
+```
+
+约束：`n == citations.length`，`1 <= n <= 10^5`，`0 <= citations[i] <= 1000`，`citations` 升序。
+
+与未排序的 [LeetCode 274. H-Index](https://leetcode.com/problems/h-index/) 相比，本题可利用 **有序性** 在 O(log n) 时间内求答案，而不必先排序或计数。
+
+## 思路：对 h 值二分
+
+`h` 的取值范围是 `[0, n]`（`n` 为论文篇数）。
+
+若固定候选 `h`，在升序数组里「引用次数 ≥ h」的论文是后缀的一段。等价地：从下标 `n - h` 起（当 `h > 0`）的每篇都至少被引 `h` 次时，条件成立，即：
+
+```text
+citations[n - h] >= h   （当 h 在 1..n 且 n - h 合法时）
+```
+
+当 `h = 0` 时恒成立。因此对 `h` 二分：
+
+1. `left = 0`，`right = n`
+2. 取 `mid = ⌈(left + right) / 2⌉`（上取整，避免死循环）
+3. 若 `citations[n - mid] >= mid`，说明至少 `mid` 篇满足条件，`h` 还可更大 → `left = mid`
+4. 否则 → `right = mid - 1`
+5. 结束时 `left` 即为最大可行 h
+
+直觉：`n - mid` 是从右往左数第 `mid` 篇的下标；若它的引用数仍不少于 `mid`，说明后缀里至少有 `mid` 篇达到 `mid` 次引用。
+
+### 代码实现（TypeScript）
+
+```ts
+function hIndex(citations: number[]): number {
+  const n = citations.length;
+  let left = 0;
+  let right = n;
+
+  while (left < right) {
+    const mid = Math.floor((left + right + 1) / 2);
+
+    // Check if h = mid is achievable
+    if (citations[n - mid] >= mid) {
+      left = mid;
+    } else {
+      right = mid - 1;
+    }
+  }
+
+  return left;
+}
+```
+
+当 `mid === 0` 时不会访问 `citations[n]`；循环不变量保证仅当 `citations[n - mid]` 存在时才用它判断。若 `n - mid < 0` 不会发生，因为 `mid <= n` 且仅在 `mid >= 1` 时进入有效比较。
+
+<ComplexityCard
+  time="O(log n)"
+  space="O(1)"
+  note="对 h ∈ [0, n] 二分；每次 O(1) 检查 citations[n - mid]"
+/>
