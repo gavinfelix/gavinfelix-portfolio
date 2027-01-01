@@ -1,0 +1,74 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 186
+title: 'LeetCode 186 - Reverse Words in a String II'
+difficulty: 'medium'
+tags: ['string', 'two-pointers']
+date: '2027-01-01'
+description: '在字符数组上先整体反转再逐词反转，O(1) 额外空间原地得到逆序单词'
+---
+
+## 题目理解
+
+给定一个字符数组 `s`，其中单词之间用**单个空格**分隔，**没有**首尾空格。
+
+要求**原地**反转 **单词的顺序**，字符数组长度不变；单词内部的字母顺序应保持正常。
+
+例如：
+
+```ts
+s = ['t', 'h', 'e', ' ', 's', 'k', 'y', ' ', 'i', 's', ' ', 'b', 'l', 'u', 'e'];
+// 原地变为 ['b', 'l', 'u', 'e', ' ', 'i', 's', ' ', 's', 'k', 'y', ' ', 't', 'h', 'e']
+
+s = ['a'];
+// 仍为 ['a']
+```
+
+约束：`1 <= s.length <= 10^5`，`s[i]` 为英文字母或空格；`s` 不含首尾空格，且单词间只有一个空格。与 [LeetCode 0151 Reverse Words in a String](/posts/leetcode-0151-reverse-words-in-a-string) 目标相同，但本题输入是**可变字符数组**，且要求除输入外的额外空间为 **O(1)**（不必先压缩多余空格）。
+
+## 思路：整体反转 + 逐词反转
+
+要把单词顺序倒过来，又不打乱每个单词内部的字母，可用与 151 相同的三步，只是直接在 `s` 上操作：
+
+1. **反转整个数组** `s[0..n-1]`
+2. **扫描数组**，用空格定位每个单词区间 `[start, i-1]`，对该区间再做一次反转
+3. 结束时单词顺序即为所求，且只使用常数个下标与交换临时变量
+
+直觉：全串反转后，原来的单词会**倒序排列**，且每个单词的字母也被反转；再对每个单词区间单独反转，字母顺序恢复，全局单词顺序保持为逆序。
+
+### 代码实现（TypeScript）
+
+```ts
+function reverseWords(s: string[]): void {
+  const n = s.length;
+
+  function reverse(left: number, right: number): void {
+    while (left < right) {
+      const tmp = s[left];
+      s[left] = s[right];
+      s[right] = tmp;
+      left++;
+      right--;
+    }
+  }
+
+  reverse(0, n - 1);
+
+  let start = 0;
+  for (let i = 0; i <= n; i++) {
+    if (i === n || s[i] === ' ') {
+      reverse(start, i - 1);
+      start = i + 1;
+    }
+  }
+}
+```
+
+`reverse` 为闭包内的双指针交换，可提为模块内辅助函数。循环在 `i === n` 时处理最后一个单词，与 151 中对规范化后数组的逐词反转一致。
+
+<ComplexityCard
+  time="O(n)"
+  space="O(1)"
+  note="n 为 s.length；两次线性扫描与若干次区间反转，总交换次数 O(n)，仅 O(1) 额外变量"
+/>
