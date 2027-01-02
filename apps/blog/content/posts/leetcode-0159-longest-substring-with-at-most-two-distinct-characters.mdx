@@ -1,0 +1,84 @@
+---
+type: 'algorithm'
+platform: 'leetcode'
+problemId: 159
+title: 'LeetCode 159 - Longest Substring with At Most Two Distinct Characters'
+difficulty: 'medium'
+tags: ['hash-table', 'string', 'sliding-window']
+date: '2027-01-02'
+description: '可变窗口维护至多两种字符的出现次数，右扩左缩直到种类超限'
+---
+
+## 题目理解
+
+给定字符串 `s`，求其**最长子串**的长度，且该子串中**不同字符的种类至多为 2**。
+
+例如：
+
+```ts
+s = 'eceba'
+// 子串 "ece" 含两种字符 e、c，长度为 3
+
+s = 'ccaabbb'
+// 子串 "aabbb" 含 a、b 两种字符，长度为 5
+```
+
+约束：`1 <= s.length <= 10^5`，`s` 由英文字母组成。
+
+与定长窗口的 [LeetCode 1456 Maximum Number of Vowels in a Substring of Given Length](/posts/leetcode-1456-maximum-number-of-vowels-in-a-substring-of-given-length) 不同，本题窗口长度随内容变化，需在扩张时记录答案、在违规时收缩左边界。
+
+## 思路：滑动窗口 + 频次表
+
+维护区间 `[left, right]` 为当前子串，用 `Map`（或长度为 26 的数组）统计窗口内每个字符的出现次数，`distinct` 表示当前不同字符种类数。
+
+从 `left = 0` 开始，让 `right` 从左向右移动：
+
+1. 将 `s[right]` 计入频次表；若该字符原先计数为 0，则 `distinct++`
+2. 当 `distinct > 2` 时，不断 `left++` 并递减 `s[left]` 的计数，计数降为 0 时 `distinct--`，直到 `distinct <= 2`
+3. 每次扩张并调整完毕后，用 `right - left + 1` 更新最大长度
+
+因为只在 `distinct > 2` 时收缩，且每次 `right` 至多让 `left` 前进一次（摊还），总复杂度线性。
+
+### 代码实现（TypeScript）
+
+```ts
+function lengthOfLongestSubstringTwoDistinct(s: string): number {
+  const freq = new Map<string, number>();
+  let left = 0;
+  let distinct = 0;
+  let best = 0;
+
+  for (let right = 0; right < s.length; right++) {
+    const ch = s[right];
+    const count = freq.get(ch) ?? 0;
+    if (count === 0) {
+      distinct++;
+    }
+    freq.set(ch, count + 1);
+
+    while (distinct > 2) {
+      const drop = s[left];
+      const next = (freq.get(drop) ?? 0) - 1;
+      if (next === 0) {
+        freq.delete(drop);
+        distinct--;
+      } else {
+        freq.set(drop, next);
+      }
+      left++;
+    }
+
+    best = Math.max(best, right - left + 1);
+  }
+
+  return best;
+}
+```
+
+若字符集固定为 ASCII 小写字母，可用 `number[26]` 代替 `Map`，用非零计数统计 `distinct` 以省去 `delete` 的开销。
+
+<ComplexityCard
+  time="O(n)"
+  space="O(1)"
+  note="n 为 s.length；频次表至多两种字符（或 26 个槽位），左右指针各至多扫描一遍"
+/>
